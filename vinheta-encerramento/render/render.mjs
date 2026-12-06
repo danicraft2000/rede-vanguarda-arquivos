@@ -76,8 +76,8 @@ async function quadros() {
 
 function mp4() {
   const fps = 30;
-  const audio = path.join(ROOT, opt('audio', 'assets/audio-encerramento-longa.wav'));
-  const saida = path.join(OUT, opt('saida', 'RVA_4anos_encerramento_longa_1080p.mp4'));
+  const audio = path.join(ROOT, opt('audio', 'assets/audio-encerramento.wav'));
+  const saida = path.join(OUT, opt('saida', 'RVA_4anos_encerramento_emblema_1080p.mp4'));
   const n = fs.readdirSync(QUADROS).filter((f) => f.endsWith('.jpg')).length;
   console.log(`montando MP4 com ${n} quadros + ${path.relative(ROOT, audio)}`);
   const r = spawnSync('ffmpeg', ['-v', 'error', '-y',

@@ -1,13 +1,14 @@
-// Vinheta de encerramento — 4 Anos RVA (versão longa)
-// Recriação da referência glitch: logo RVA branco/prateado surge no meio de
-// falhas digitais (RGB separado, fatias deslocadas, borrões, blocos de ruído),
-// assenta, sobe, e os textos entram. Versão longa: parte parada com trocas de
-// frase, "4 Anos de RVA!" com o triângulo nas cores oficiais, e desligamento.
+// Vinheta de encerramento — 4 Anos RVA (emblema prateado, 12 s)
+// Recriação da referência glitch com o emblema dos 4 anos: o disco prateado
+// cortado pelo "4" com o logo RVA colorido surge no meio de falhas digitais
+// (RGB separado, fatias deslocadas, ondas, borrões, blocos de ruído, negativo),
+// assenta, sobe, os textos entram; parte parada com reflexo de luz no disco,
+// troca de frase e desligamento estilo TV.
 import {
   W, H, FPS, DURACAO, TEXTO_1, FRASES, BATIDAS_INTRO, BATIDAS_TEXTO, MICRO_GLITCH,
-  GAGUEJO, BATIDAS_FINAL, TL, LOGO, TEXTO,
+  BRILHO, GAGUEJO, BATIDAS_FINAL, TL, EMBLEMA_IMG, EMBLEMA, TEXTO, FUNDO,
 } from './config.js';
-import { criarArte, REG, CENTRO, LARG_VIS, STRIPES } from './logo.js';
+import { criarArte, REG, STRIPES } from './logo.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -36,80 +37,121 @@ const tela = document.getElementById('tela');
 tela.width = W;
 tela.height = H;
 const ctx = tela.getContext('2d');
-const [camL, L] = mk(W, H); // camada do logo
-const [camT, T] = mk(W, H); // camada do texto
-const [camX, X] = mk(W, H); // texto já deslocado
+const P = 40; // margem da cena (o RGB separado não deixa bordas coloridas)
+const [camS, S] = mk(W + 2 * P, H + 2 * P); // cena (fundo + emblema + textos)
+const CAN = [mk(W + 2 * P, H + 2 * P), mk(W + 2 * P, H + 2 * P), mk(W + 2 * P, H + 2 * P)];
+const [camM, M] = mk(W, H); // cena com os canais RGB recombinados
+const [camTx, Tx] = mk(W, H); // textos
 const [camF, F] = mk(W, H); // cópia do quadro para o "desligar"
-const CW = 1200;
-const CHh = 820;
-const PAD = 60;
-const [camC, C] = mk(CW, CHh);
-const CANAIS = [mk(CW, CHh), mk(CW, CHh), mk(CW, CHh)];
 const CORES = ['#ff0000', '#00ff00', '#0000ff'];
 const AZUIS = ['#2d4dff', '#1a2cff', '#3fa8ff', '#5d7bff', '#0f1fa8'];
-const TEXTO_Y0 = 640;
-const TEXTO_Y1 = 1000;
+const TEXTO_Y0 = 730;
+const TEXTO_Y1 = 950;
 let ARTE = null;
+let camE = null;
 
-const S_GLITCH = LOGO.glitch.larg / LARG_VIS;
-const S_FINAL = LOGO.final.larg / LARG_VIS;
-const FESTA = FRASES.find((f) => f.festa);
+const DISCO = EMBLEMA_IMG.disco;
+const S_GLITCH = EMBLEMA.glitch.diam / (2 * DISCO.r);
+const S_FINAL = EMBLEMA.final.diam / (2 * DISCO.r);
 
-// ───────────────────────── desenho do logo ─────────────────────────
+// ───────────────────────── emblema ─────────────────────────
 
-function canalizar(w, h) {
-  for (let i = 0; i < 3; i++) {
-    // Fundo preto opaco: o canal é somado ('lighter') sobre preto, então não
-    // precisa de transparência — e evita um halo claro nas bordas antisserrilhadas.
-    const g = CANAIS[i][1];
+async function prepararEmblema() {
+  const img = new Image();
+  img.src = EMBLEMA_IMG.src;
+  await img.decode();
+  const n = img.naturalWidth;
+  const [c, g] = mk(n, n);
+  g.drawImage(img, 0, 0);
+  // borda suave: a imagem tem fundo branco + sombra; some antes do recorte quadrado
+  const gr = g.createRadialGradient(n / 2, n / 2, n * 0.44, n / 2, n / 2, n * 0.5);
+  gr.addColorStop(0, 'rgba(0,0,0,1)');
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalCompositeOperation = 'destination-in';
+  g.fillStyle = gr;
+  g.fillRect(0, 0, n, n);
+  return c;
+}
+
+function mapa(em) {
+  return [(u) => em.cx + (u - DISCO.x) * em.s, (v) => em.cy + (v - DISCO.y) * em.s];
+}
+
+// em = { s, cx, cy, partes:{D,R,T,A:{v,dx,dy,oculto}}, brilho }
+function desenharEmblema(g, em) {
+  const [X, Y] = mapa(em);
+  const D = em.partes.D;
+  if (D && !D.oculto) {
+    const lado = EMBLEMA_IMG.lado * em.s;
+    g.globalCompositeOperation = 'multiply';
+    g.drawImage(camE, X(EMBLEMA_IMG.x) + (D.dx || 0), Y(EMBLEMA_IMG.y) + (D.dy || 0), lado, lado);
     g.globalCompositeOperation = 'source-over';
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, w, h);
-    g.drawImage(camC, 0, 0, w, h, 0, 0, w, h);
+    if (em.brilho != null) brilho(g, X(DISCO.x) + (D.dx || 0), Y(DISCO.y) + (D.dy || 0), DISCO.r * em.s, em.brilho);
+  }
+  const lw = REG.w * em.s;
+  const lh = REG.h * em.s;
+  // No emblema o "R" fica na frente do triângulo (o triângulo nasce atrás da barriga do R)
+  for (const k of ['T', 'R', 'A']) {
+    const p = em.partes[k];
+    if (!p || p.oculto) continue;
+    g.drawImage(ARTE[p.v][k], X(REG.x) + (p.dx || 0), Y(REG.y) + (p.dy || 0), lw, lh);
+  }
+}
+
+function brilho(g, x, y, r, p) {
+  const d = [Math.cos(0.38), -Math.sin(0.38)];
+  const k = lerp(-1.35, 1.35, easeInOut(p)) * r;
+  const cx = x + d[0] * k;
+  const cy = y + d[1] * k;
+  const w = 0.26 * r;
+  g.save();
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.clip();
+  g.globalCompositeOperation = 'screen';
+  const gr = g.createLinearGradient(cx - d[0] * w, cy - d[1] * w, cx + d[0] * w, cy + d[1] * w);
+  gr.addColorStop(0, 'rgba(255,255,255,0)');
+  gr.addColorStop(0.5, 'rgba(255,255,255,0.7)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  g.restore();
+}
+
+function caixa(em) {
+  const [X, Y] = mapa(em);
+  return {
+    esq: X(27), dir: X(465), topo: Y(107), base: Y(382),
+    triE: X(130), triD: X(374), triTopo: Y(124), apice: Y(377), triC: X(252),
+    dEsq: X(DISCO.x - DISCO.r), dDir: X(DISCO.x + DISCO.r),
+    dTopo: Y(DISCO.y - DISCO.r), dBase: Y(DISCO.y + DISCO.r),
+  };
+}
+
+// Separa a cena em R, G e B e recombina com deslocamentos (aberração cromática)
+function compor(off, ganho) {
+  const w = W + 2 * P;
+  const h = H + 2 * P;
+  for (let i = 0; i < 3; i++) {
+    const g = CAN[i][1];
+    g.globalCompositeOperation = 'copy';
+    g.drawImage(camS, 0, 0);
     g.globalCompositeOperation = 'multiply';
     g.fillStyle = CORES[i];
     g.fillRect(0, 0, w, h);
     g.globalCompositeOperation = 'source-over';
   }
-}
-
-// lg = { s, cx, cy, partes:{R,T,A:{v,dx,dy}}, off:[[dx,dy]×3], ganho? }
-function desenharLogo(g, lg) {
-  const { s, cx, cy, partes, off } = lg;
-  const w = Math.ceil(REG.w * s);
-  const h = Math.ceil(REG.h * s);
-  const cw = Math.min(CW, w + 2 * PAD);
-  const ch = Math.min(CHh, h + 2 * PAD);
-  C.globalCompositeOperation = 'source-over';
-  C.clearRect(0, 0, cw, ch);
-  for (const k of ['R', 'T', 'A']) {
-    const p = partes[k];
-    if (!p || p.oculto) continue;
-    C.drawImage(ARTE[p.v][k], PAD + (p.dx || 0), PAD + (p.dy || 0), w, h);
-  }
-  canalizar(cw, ch);
-  const x0 = cx - (CENTRO.x - REG.x) * s - PAD;
-  const y0 = cy - (CENTRO.y - REG.y) * s - PAD;
-  g.globalCompositeOperation = 'lighter';
+  M.globalCompositeOperation = 'source-over';
+  M.fillStyle = '#000';
+  M.fillRect(0, 0, W, H);
+  M.globalCompositeOperation = 'lighter';
+  const lim = (v) => clamp(v, -P + 2, P - 2);
   for (let i = 0; i < 3; i++) {
-    const gi = lg.ganho ? lg.ganho[i] : 1;
-    if (gi <= 0) continue;
-    g.globalAlpha = gi;
-    g.drawImage(CANAIS[i][0], 0, 0, cw, ch, x0 + off[i][0], y0 + off[i][1], cw, ch);
+    M.globalAlpha = ganho ? ganho[i] : 1;
+    M.drawImage(CAN[i][0], -P + lim(off[i][0]), -P + lim(off[i][1]));
   }
-  g.globalAlpha = 1;
-  g.globalCompositeOperation = 'source-over';
-}
-
-// Limites do logo na tela (px), a partir das unidades do desenho original
-function caixa(lg) {
-  const u = (x, y) => [lg.cx + (x - CENTRO.x) * lg.s, lg.cy + (y - CENTRO.y) * lg.s];
-  const [esq, topo] = u(27, 107);
-  const [dir, base] = u(465, 382);
-  const [triE, triTopo] = u(130, 124);
-  const [triD, apice] = u(374, 377);
-  const [triC] = u(252, 0);
-  return { esq, dir, topo, base, triE, triD, triTopo, apice, triC };
+  M.globalAlpha = 1;
+  M.globalCompositeOperation = 'source-over';
 }
 
 // ───────────────────────── efeitos de glitch ─────────────────────────
@@ -133,43 +175,50 @@ function faixasOnda(t, y0, y1, amp) {
   return out;
 }
 
-function deslocar(g, src, lista, y0 = 0, y1 = H) {
-  g.drawImage(src, 0, y0, W, y1 - y0, 0, y0, W, y1 - y0);
-  g.fillStyle = '#000';
+// Fatias deslocadas com "volta" pela outra borda (o fundo continua contínuo)
+function deslocar(src, lista) {
+  ctx.drawImage(src, 0, 0);
   for (const f of lista) {
-    if (f.y + f.h < y0 || f.y > y1) continue;
-    g.fillRect(0, f.y, W, f.h);
-    g.drawImage(src, 0, f.y, W, f.h, f.dx, f.y, W, f.h);
+    if (!f.dx || f.y >= H || f.y + f.h <= 0) continue;
+    ctx.drawImage(src, 0, f.y, W, f.h, f.dx, f.y, W, f.h);
+    ctx.drawImage(src, 0, f.y, W, f.h, f.dx - Math.sign(f.dx) * W, f.y, W, f.h);
   }
 }
 
-function tingir(g, x, y, w, h, cor) {
-  g.globalCompositeOperation = 'multiply';
-  g.fillStyle = cor;
-  g.fillRect(x, y, w, h);
-  g.globalCompositeOperation = 'source-over';
+function tingir(x, y, w, h, cor) {
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = cor;
+  ctx.fillRect(x, y, w, h);
+  ctx.globalCompositeOperation = 'source-over';
 }
 
-function borrar(r, src, b) {
+function inverter(x, y, w, h) {
+  ctx.globalCompositeOperation = 'difference';
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(x, y, w, h);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function borrar(r, b) {
   for (let i = 0; i < b.n; i++) {
     const h = Math.round(6 + r() * 46);
     const y = Math.round(b.y0 + r() * (b.y1 - b.y0 - h));
     const sx = Math.round(b.x0 + r() * (b.x1 - b.x0));
     const len = Math.round(60 + r() * 280);
     const dx = r() < 0.6 ? sx - len : sx;
-    ctx.drawImage(src, sx, y, 3, h, dx, y, len, h);
-    if (r() < b.tinta) tingir(ctx, dx, y, len, h, escolha(r, AZUIS));
+    ctx.drawImage(camM, sx, y, 3, h, dx, y, len, h);
+    if (r() < b.tinta) tingir(dx, y, len, h, escolha(r, AZUIS));
   }
 }
 
-function blocoRuido(r, x, y, w, h, cores, dens) {
-  for (let yy = Math.round(y); yy < y + h; yy += 3) {
-    let xx = x + r() * 12;
-    while (xx < x + w) {
+function blocoRuido(r, b) {
+  for (let yy = Math.round(b.y); yy < b.y + b.h; yy += 3) {
+    let xx = b.x + r() * 12;
+    while (xx < b.x + b.w) {
       const len = 3 + r() * 46;
-      if (r() < dens) {
-        ctx.fillStyle = escolha(r, cores);
-        ctx.fillRect(Math.round(xx), yy, Math.round(Math.min(len, x + w - xx)), r() < 0.3 ? 3 : 2);
+      if (r() < b.dens) {
+        ctx.fillStyle = escolha(r, b.cores);
+        ctx.fillRect(Math.round(xx), yy, Math.round(Math.min(len, b.x + b.w - xx)), r() < 0.3 ? 3 : 2);
       }
       xx += len;
     }
@@ -177,7 +226,7 @@ function blocoRuido(r, x, y, w, h, cores, dens) {
 }
 
 function poeira(r, n) {
-  const cores = ['#ff3d7f', '#3dffd5', '#4b6bff', '#ffffff', '#ffe14b'];
+  const cores = ['#ff2d6f', '#00b89c', '#2f4bff', '#ffffff', '#ffb000', '#14151a'];
   for (let i = 0; i < n; i++) {
     ctx.globalAlpha = 0.35 + 0.65 * r();
     ctx.fillStyle = escolha(r, cores);
@@ -189,16 +238,16 @@ function poeira(r, n) {
 
 // ───────────────────────── roteiro ─────────────────────────
 
-// Abertura glitch (segundos da versão longa; a trilha repete o glitch 1,32–2,32)
+// Abertura glitch (segundos; a trilha repete o glitch da referência em 1,32–2,32)
 const INTRO = [
   [0.00, 'preto', 0],
-  [0.20, 'mini', 0.31],
-  [0.27, 'contornoRGB', 1.10],
-  [0.33, 'blocos', 1.50],
-  [0.52, 'invertido', 1.70],
+  [0.20, 'mini', 0.25],
+  [0.27, 'contornoRGB', 0.75],
+  [0.33, 'blocos', 1.05],
+  [0.52, 'invertido', 1.20],
   [0.82, 'faixas', S_GLITCH],
   [1.01, 'onda', S_GLITCH],
-  [1.32, 'blocos', S_GLITCH],
+  [1.32, 'blocos', S_GLITCH, { oficiais: true }],
   [1.52, 'contornoRGB', S_GLITCH],
   [1.82, 'inverso', S_GLITCH],
   [2.01, 'ondaAmarela', S_GLITCH],
@@ -208,7 +257,7 @@ const INTRO = [
   [3.10, 'assentando', S_GLITCH],
 ];
 
-const partesBase = (v = 'mono') => ({ R: { v }, T: { v }, A: { v } });
+const partesBase = (v = 'cor') => ({ D: {}, R: { v }, T: { v }, A: { v } });
 const offH = (k, kg = 0.4) => [[-k, 0], [-k * kg, 0], [k, 0]];
 const ultima = (t, lista) => lista.reduce((b, x) => (x <= t ? x : b), -99);
 
@@ -218,89 +267,99 @@ function fraseEm(t) {
   return idx;
 }
 
-function modoIntro(nome, t, u, r, lg, fx) {
-  const cx = caixa(lg);
-  const zona = [cx.topo - 40, cx.base + 40];
+// est = { em, off, ganho, escuro, fx }
+function modo(nome, f, u, r, est, opts = {}) {
+  const { em, fx } = est;
+  const cx = caixa(em);
+  const zona = [cx.dTopo - 20, cx.dBase + 20];
+  const P_ = em.partes;
   switch (nome) {
     case 'mini':
-      lg.ganho = [0.12, 0.3, 1];
-      lg.off = [[0, 0], [0, 0], [0, 0]];
-      lg.cx += (r() - 0.5) * 6;
+      est.escuro = true;
+      P_.D.oculto = true;
+      est.ganho = [0.12, 0.3, 1];
+      est.off = [[0, 0], [0, 0], [0, 0]];
+      em.cx += (r() - 0.5) * 6;
       fx.poeira = 18;
       break;
     case 'contornoRGB': {
-      const k = (1.4 + r() * 1.2) * (lg.s / S_GLITCH + 0.4);
-      lg.partes = partesBase('contorno');
-      if (r() < 0.3) lg.partes.T.v = 'mono';
-      lg.off = [[-7 * k, -3 * k], [5 * k, 2 * k], [9 * k, -2 * k]];
-      fx.faixas = faixas(r, 3, ...zona, 25);
+      const k = (1.4 + r() * 1.2) * (em.s / S_GLITCH + 0.4);
+      em.partes = partesBase('contorno');
+      if (r() < 0.3) em.partes.T.v = 'cor';
+      em.partes.D.dx = (r() - 0.5) * 12;
+      est.off = [[-7 * k, -3 * k], [5 * k, 2 * k], [9 * k, -2 * k]];
+      fx.faixas.push(...faixas(r, 3, ...zona, 25));
       fx.poeira = 12;
       break;
     }
     case 'blocos': {
-      lg.partes.T.dx = (r() - 0.5) * 16;
-      lg.off = offH(5 + r() * 4);
+      P_.T.dx = (r() - 0.5) * 16;
+      est.off = offH(5 + r() * 4);
       const dens = u < 0.12 ? 0.75 : 0.3 * r();
-      const larg = 150 * lg.s * (0.6 + 0.4 * r());
-      blocoFx(fx, cx.triC - larg / 2, cx.topo - 60 * lg.s, larg, 100 * lg.s, dens);
-      blocoFx(fx, cx.triC - larg * 0.35, cx.apice - 30 * lg.s, larg * 0.7, 90 * lg.s, dens);
-      fx.faixas = faixas(r, 4, ...zona, 30);
+      const larg = 150 * em.s * (0.6 + 0.4 * r());
+      const cores = opts.oficiais ? STRIPES : AZUIS;
+      fx.blocos.push({ x: cx.triC - larg / 2, y: cx.topo - 70 * em.s, w: larg, h: 100 * em.s, dens, cores });
+      fx.blocos.push({ x: cx.triC - larg * 0.35, y: cx.apice - 30 * em.s, w: larg * 0.7, h: 90 * em.s, dens, cores });
+      fx.faixas.push(...faixas(r, 4, ...zona, 30));
       fx.poeira = 8;
       break;
     }
     case 'invertido': {
-      lg.partes = partesBase('contorno');
-      lg.partes.T = { v: 'mono', dx: (r() - 0.5) * 24, dy: (r() - 0.5) * 12 };
+      em.partes = partesBase('contorno');
+      em.partes.T = { v: 'mono', dx: (r() - 0.5) * 24, dy: (r() - 0.5) * 12 };
       const k = 1 + r();
-      lg.off = [[-7 * k, 0], [-4 * k, 0], [3 * k, 0]];
-      fx.faixas = faixas(r, 5, ...zona, 40);
+      est.off = [[-7 * k, 0], [-4 * k, 0], [3 * k, 0]];
+      fx.faixas.push(...faixas(r, 5, ...zona, 40));
+      fx.negativo = Math.floor(f / 2) % 2 === 0;
       break;
     }
     case 'faixas':
-      lg.partes = partesBase('contorno');
-      lg.partes.T.v = 'mono';
-      lg.off = offH(4, 0.3);
-      fx.faixas = faixas(r, 10, ...zona, 90, 10, 80);
+      em.partes = partesBase('contorno');
+      em.partes.T.v = 'cor';
+      est.off = offH(4, 0.3);
+      fx.faixas.push(...faixas(r, 10, ...zona, 90, 10, 80));
       break;
     case 'onda':
-      lg.partes = partesBase('contorno');
-      lg.partes.T.v = 'mono';
-      lg.off = offH(3, 0.3);
+      em.partes = partesBase('contorno');
+      em.partes.T.v = 'mono';
+      est.off = offH(3, 0.3);
       fx.onda = 9 + 6 * r();
-      fx.faixas = faixas(r, 2, ...zona, 30);
+      fx.faixas.push(...faixas(r, 2, ...zona, 30));
       break;
     case 'inverso':
-      lg.off = offH(5);
-      fx.faixas = faixas(r, 6, ...zona, 60);
+      est.off = offH(5);
+      fx.faixas.push(...faixas(r, 6, ...zona, 60));
       for (let i = 0; i < 2 + Math.floor(r() * 2); i++) {
-        const h = 10 + r() * 50;
-        fx.inversoes.push({ x: cx.esq - 20, y: cx.topo + r() * (cx.base - cx.topo - h), w: cx.dir - cx.esq + 40, h });
+        const h = 10 + r() * 60;
+        fx.inversoes.push({ x: cx.dEsq - 30, y: cx.dTopo + r() * (cx.dBase - cx.dTopo - h), w: cx.dDir - cx.dEsq + 60, h });
       }
       break;
     case 'ondaAmarela':
-      lg.partes = partesBase('contorno');
-      lg.partes.T.v = 'amarelo';
-      lg.off = offH(4, 0.3);
+      em.partes = partesBase('contorno');
+      em.partes.T.v = 'amarelo';
+      est.off = offH(4, 0.3);
       fx.onda = 12 + 6 * r();
       break;
     case 'borrao':
-      lg.partes = { R: { v: 'mono' }, T: { v: u > 0.08 && u < 0.2 ? 'amarelo' : 'mono' }, A: { v: 'contorno' } };
-      lg.off = offH(3, 0.3);
-      fx.borrao = { x0: cx.esq, x1: cx.triE + 40 * lg.s, y0: cx.topo, y1: cx.base, n: 9, tinta: 0.55 };
-      fx.faixas = faixas(r, 3, ...zona, 40);
+      em.partes = partesBase('cor');
+      em.partes.A.v = 'contorno';
+      if (u > 0.08 && u < 0.2) em.partes.T.v = 'amarelo';
+      est.off = offH(3, 0.3);
+      fx.borrao = { x0: cx.dEsq + 40, x1: cx.triE + 40 * em.s, y0: cx.topo, y1: cx.base, n: 9, tinta: 0.5 };
+      fx.faixas.push(...faixas(r, 3, ...zona, 40));
       break;
     case 'dividido':
-      lg.partes = { R: { v: 'mono' }, T: { v: 'contorno' }, A: { v: 'contorno' } };
-      lg.off = offH(4, 0.3);
+      em.partes = { D: { dx: (r() < 0.5 ? -1 : 1) * (18 + r() * 26) }, R: { v: 'cor' }, T: { v: 'contorno' }, A: { v: 'contorno' } };
+      est.off = offH(4, 0.3);
       for (let i = 0; i < 4; i++) {
         const h = 12 + r() * 50;
-        fx.tintas.push({ x: cx.esq - 10, y: cx.topo + r() * (cx.base - cx.topo - h), w: cx.triE - cx.esq + 40 * lg.s, h, cor: escolha(r, AZUIS) });
+        fx.tintas.push({ x: cx.esq - 10, y: cx.topo + r() * (cx.base - cx.topo - h), w: cx.triE - cx.esq + 40 * em.s, h, cor: escolha(r, AZUIS) });
       }
-      fx.faixas = faixas(r, 3, ...zona, 30);
+      fx.faixas.push(...faixas(r, 3, ...zona, 30));
       break;
     case 'fatias':
-      lg.off = offH(5);
-      fx.faixas = faixas(r, 6, cx.triTopo, cx.apice, 50);
+      est.off = offH(5);
+      fx.faixas.push(...faixas(r, 6, cx.triTopo, cx.apice, 50));
       for (let i = 0; i < 3; i++) {
         const h = 8 + r() * 40;
         fx.tintas.push({ x: cx.triE, y: cx.triTopo + r() * (cx.apice - cx.triTopo - h), w: cx.triD - cx.triE, h, cor: escolha(r, ['#2d4dff', '#9fb4ff', '#c4c4c4']) });
@@ -308,8 +367,8 @@ function modoIntro(nome, t, u, r, lg, fx) {
       break;
     case 'assentando': {
       const k = lerp(6, 1.6, clamp(u / 0.3));
-      lg.off = [[-k, 0], [-k * 0.45, 0], [k * 0.6, 0]];
-      if (r() < 0.5 * (1 - u / 0.3)) fx.faixas = faixas(r, 2, ...zona, 25);
+      est.off = [[-k, 0], [-k * 0.45, 0], [k * 0.6, 0]];
+      if (r() < 0.5 * (1 - u / 0.3)) fx.faixas.push(...faixas(r, 2, ...zona, 25));
       break;
     }
     default:
@@ -317,34 +376,26 @@ function modoIntro(nome, t, u, r, lg, fx) {
   }
 }
 
-function blocoFx(fx, x, y, w, h, dens, cores = AZUIS) {
-  fx.blocos.push({ x, y, w, h, dens, cores });
-}
-
 // Intensidade de glitch na parte parada / final (0..1)
 function intensidade(t) {
   let gL = 0;
   let gT = 0;
   let troca = null;
-  // batidas da entrada do texto
   const bt = ultima(t, BATIDAS_TEXTO);
   if (bt > 0) gL = Math.max(gL, 0.35 * Math.exp(-(t - bt) * 12));
-  // micro-glitches
   for (const m of MICRO_GLITCH) {
     if (t >= m && t < m + 0.1) { gL = Math.max(gL, 0.3); gT = Math.max(gT, 0.25); }
   }
-  // trocas de frase
   for (let i = 1; i < FRASES.length; i++) {
     const f = FRASES[i];
-    const D = f.festa ? 0.6 : 0.36;
+    const D = 0.4;
     if (t >= f.t && t < f.t + D) {
       const g = Math.pow(1 - (t - f.t) / D, 1.4);
-      gL = Math.max(gL, g * (f.festa ? 1 : 0.5));
+      gL = Math.max(gL, g * 0.55);
       gT = Math.max(gT, g);
-      troca = { i, u: t - f.t, festa: !!f.festa };
+      troca = { i, u: t - f.t };
     }
   }
-  // gaguejo antes do fim
   GAGUEJO.forEach((st, i) => {
     if (t >= st && t < st + 0.07) {
       const k = 0.35 + 0.6 * i / (GAGUEJO.length - 1);
@@ -352,7 +403,6 @@ function intensidade(t) {
       gT = Math.max(gT, k);
     }
   });
-  // final pesado
   if (t >= BATIDAS_FINAL[0]) {
     const b = ultima(t, BATIDAS_FINAL);
     const k = 0.75 + 0.25 * Math.exp(-(t - b) * 8);
@@ -364,22 +414,26 @@ function intensidade(t) {
 
 // ───────────────────────── quadro ─────────────────────────
 
+let FUNDO_GR = null;
+
 function quadro(t) {
   const f = Math.round(t * FPS);
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
-
   const u0 = t - TL.desliga;
   if (u0 < 0.12) cena(t, f);
   if (u0 >= 0) desligar(u0);
 }
 
 function cena(t, f) {
-  const fx = { faixas: [], onda: 0, borrao: null, blocos: [], tintas: [], inversoes: [], poeira: 0 };
-  const lg = { s: S_GLITCH, cx: LOGO.glitch.cx, cy: LOGO.glitch.cy, partes: partesBase('mono'), off: offH(1.2) };
-  let mostrarLogo = true;
+  const fx = { faixas: [], onda: 0, borrao: null, blocos: [], tintas: [], inversoes: [], poeira: 0, negativo: false };
+  const est = {
+    em: { s: S_GLITCH, cx: EMBLEMA.glitch.cx, cy: EMBLEMA.glitch.cy, partes: partesBase('cor'), brilho: null },
+    off: offH(1.1), ganho: null, escuro: false, fx,
+  };
+  let mostrar = true;
   let gT = 0;
   let troca = null;
 
@@ -387,25 +441,27 @@ function cena(t, f) {
     // ── abertura glitch
     let seg = 0;
     INTRO.forEach((s, i) => { if (s[0] <= t) seg = i; });
-    const [t0, nome, sc] = INTRO[seg];
+    const [t0, nome, sc, opts] = INTRO[seg];
     const hb = ultima(t, BATIDAS_INTRO);
     const r = rng(Math.floor(f / 2) * 7919 + seg * 104729 + Math.round(hb * 100));
     if (nome === 'preto') {
-      mostrarLogo = false;
+      mostrar = false;
+      est.escuro = true;
       fx.poeira = t > 0.1 ? 6 : 0;
     } else {
-      lg.s = sc * (1 + 0.035 * Math.exp(-(t - hb) * 14));
-      modoIntro(nome, t, t - t0, r, lg, fx);
+      est.em.s = sc * (1 + 0.035 * Math.exp(-(t - hb) * 14));
+      modo(nome, f, t - t0, r, est, opts);
     }
   } else {
-    // ── logo sobe, textos entram, parte parada e final
+    // ── emblema sobe, textos entram, parte parada e final
+    const em = est.em;
     const e = easeInOut(clamp((t - TL.move) / TL.moveDur));
     const z = 1 + 0.025 * clamp((t - TL.textoFim) / (GAGUEJO[0] - TL.textoFim));
-    lg.s = lerp(S_GLITCH, S_FINAL, e) * z;
-    lg.cy = 540 + (lerp(LOGO.glitch.cy, LOGO.final.cy, e) - 540) * z;
-    if (FESTA && t >= FESTA.t + 0.45) lg.partes.T.v = 'cor';
+    em.s = lerp(S_GLITCH, S_FINAL, e) * z;
+    em.cy = 540 + (lerp(EMBLEMA.glitch.cy, EMBLEMA.final.cy, e) - 540) * z;
+    for (const b of BRILHO) if (t >= b && t < b + 1.0) em.brilho = (t - b) / 1.0;
     const kf = lerp(3, 1.1, clamp((t - TL.move) / 0.9));
-    lg.off = [[-kf, 0], [-kf * 0.4, 0], [kf * 0.8, 0]];
+    est.off = [[-kf, 0], [-kf * 0.4, 0], [kf * 0.8, 0]];
 
     const it = intensidade(t);
     gT = it.gT;
@@ -413,75 +469,64 @@ function cena(t, f) {
     let gL = it.gL;
     if (t < TL.move + 0.25) gL = Math.max(gL, 0.45 * (1 - (t - TL.move) / 0.25));
     const r = rng(Math.floor(f / 2) * 6151 + 31337);
-    const cx = caixa(lg);
-    const zona = [cx.topo - 30, cx.base + 30];
+    const cx = caixa(em);
+    const zona = [cx.dTopo - 20, cx.dBase + 20];
 
+    const gMax = Math.max(gL, gT);
+    if (gMax > 0.02) {
+      const k = kf + 10 * gMax * (0.5 + r());
+      est.off = [[-k, (r() - 0.5) * 6 * gMax], [-kf * 0.4, 0], [k, (r() - 0.5) * 6 * gMax]];
+    }
     if (gL > 0.02) {
-      fx.faixas = faixas(r, Math.round(2 + 8 * gL), ...zona, 90 * gL, 4, 20 + 50 * gL);
-      const k = kf + 10 * gL * (0.5 + r());
-      lg.off = [[-k, (r() - 0.5) * 6 * gL], [-kf * 0.4, 0], [k, (r() - 0.5) * 6 * gL]];
+      fx.faixas.push(...faixas(r, Math.round(2 + 8 * gL), ...zona, 90 * gL, 4, 20 + 50 * gL));
       if (r() < gL * 0.6) {
         const h = 10 + r() * 40;
         fx.tintas.push({ x: cx.esq - 10, y: cx.topo + r() * (cx.base - cx.topo - h), w: cx.dir - cx.esq + 20, h, cor: escolha(r, AZUIS) });
       }
-      if (gL > 0.55 && r() < 0.45) { lg.partes.R.v = 'contorno'; lg.partes.A.v = 'contorno'; }
+      if (gL > 0.55 && r() < 0.45) { em.partes.R.v = 'contorno'; em.partes.A.v = 'contorno'; }
       if (gL > 0.7 && r() < 0.35) fx.onda = 10 * gL;
       if (gL > 0.7 && r() < 0.3) fx.borrao = { x0: cx.esq, x1: cx.dir, y0: cx.topo, y1: cx.base, n: 5, tinta: 0.5 };
     }
 
-    // "4 Anos de RVA!": o triângulo pisca entre variantes e assume as cores oficiais
-    if (troca && troca.festa) {
-      lg.s *= 1 + 0.06 * Math.exp(-troca.u * 8);
-      if (troca.u < 0.45) lg.partes.T.v = escolha(r, ['cor', 'mono', 'contorno', 'cor', 'amarelo']);
-      if (troca.u < 0.3) {
-        const larg = 150 * lg.s;
-        blocoFx(fx, cx.triC - larg / 2, cx.topo - 50 * lg.s, larg, 80 * lg.s, 0.6 * (1 - troca.u / 0.3), STRIPES);
-        blocoFx(fx, cx.triC - larg * 0.35, cx.apice - 20 * lg.s, larg * 0.7, 70 * lg.s, 0.6 * (1 - troca.u / 0.3), STRIPES);
-      }
-    }
-
     // final pesado: alterna modos da abertura
     if (t >= BATIDAS_FINAL[0]) {
-      const modos = ['contornoRGB', 'onda', 'borrao', 'inverso', 'faixas'];
+      const modos = ['contornoRGB', 'onda', 'borrao', 'inverso', 'faixas', 'invertido'];
       const i = BATIDAS_FINAL.filter((b) => b <= t).length - 1;
       const nome = modos[(i + Math.floor(f / 3)) % modos.length];
-      const r2 = rng(f * 977 + 5);
-      modoIntro(nome, t, t - BATIDAS_FINAL[i], r2, lg, fx);
-      lg.s *= 1 + 0.04 * Math.exp(-(t - BATIDAS_FINAL[i]) * 12);
+      modo(nome, f, t - BATIDAS_FINAL[i], rng(f * 977 + 5), est);
+      em.s *= 1 + 0.04 * Math.exp(-(t - BATIDAS_FINAL[i]) * 12);
     }
   }
 
-  // ── camada do logo
-  if (mostrarLogo) {
-    L.fillStyle = '#000';
-    L.fillRect(0, 0, W, H);
-    desenharLogo(L, lg);
-    const lista = fx.onda > 0 ? [...faixasOnda(t, caixa(lg).topo - 20, caixa(lg).base + 20, fx.onda), ...fx.faixas] : fx.faixas;
-    deslocar(ctx, camL, lista);
-    const r = rng(f * 131 + 17);
-    if (fx.borrao) borrar(r, camL, fx.borrao);
-    for (const b of fx.blocos) blocoRuido(r, b.x, b.y, b.w, b.h, b.cores, b.dens);
-    for (const tn of fx.tintas) tingir(ctx, tn.x, tn.y, tn.w, tn.h, tn.cor);
-    if (fx.inversoes.length) {
-      ctx.globalCompositeOperation = 'difference';
-      ctx.fillStyle = '#fff';
-      for (const v of fx.inversoes) ctx.fillRect(v.x, v.y, v.w, v.h);
-      ctx.globalCompositeOperation = 'source-over';
-    }
-  }
+  // ── cena: fundo + emblema + textos
+  S.setTransform(1, 0, 0, 1, P, P);
+  S.globalCompositeOperation = 'source-over';
+  S.fillStyle = est.escuro ? '#000' : FUNDO_GR;
+  S.fillRect(-P, -P, W + 2 * P, H + 2 * P);
+  if (mostrar) desenharEmblema(S, est.em);
+  if (t >= TL.texto) fx.faixas.push(...camadaTexto(t, f, gT, troca));
+  S.setTransform(1, 0, 0, 1, 0, 0);
 
-  // ── textos
-  if (t >= TL.texto) camadaTexto(t, f, gT, troca);
+  compor(est.off, est.ganho);
 
+  // ── falhas sobre o quadro
+  const ondas = fx.onda > 0 ? faixasOnda(t, caixa(est.em).dTopo, caixa(est.em).dBase, fx.onda) : [];
+  deslocar(camM, [...ondas, ...fx.faixas]);
+  const r = rng(f * 131 + 17);
+  if (fx.borrao) borrar(r, fx.borrao);
+  for (const b of fx.blocos) blocoRuido(r, b);
+  for (const tn of fx.tintas) tingir(tn.x, tn.y, tn.w, tn.h, tn.cor);
+  for (const v of fx.inversoes) inverter(v.x, v.y, v.w, v.h);
+  if (fx.negativo) inverter(0, 0, W, H);
   if (fx.poeira) poeira(rng(f * 53 + 3), fx.poeira);
 }
 
+// Desenha os textos na cena; devolve as fatias de glitch da zona do texto
 function camadaTexto(t, f, gT, troca) {
   const z = 1 + 0.025 * clamp((t - TL.textoFim) / (GAGUEJO[0] - TL.textoFim));
   const zy = (y) => 540 + (y - 540) * z;
   const r = rng(Math.floor(f / 2) * 4099 + 77);
 
-  // entrada dos textos
   let g = gT;
   if (t < TL.textoFim) {
     g = Math.max(g, 1 - (t - TL.texto) / (TL.textoFim - TL.texto));
@@ -496,7 +541,6 @@ function camadaTexto(t, f, gT, troca) {
     rev2 = Math.min(rev2, q);
   }
 
-  // frase da 2ª linha (na troca, alterna entre a antiga e a nova por alguns quadros)
   let idx = fraseEm(t);
   if (troca && troca.u < 0.12 && r() > troca.u / 0.12) idx = troca.i - 1;
   const linhas = [
@@ -504,44 +548,23 @@ function camadaTexto(t, f, gT, troca) {
     { txt: FRASES[idx].txt, y: zy(TEXTO.base2), rev: rev2 },
   ];
 
-  const k = 1 + 14 * g;
-  const off = [[-k, (r() - 0.5) * 4 * g], [0, 0], [k, (r() - 0.5) * 4 * g]];
-  T.fillStyle = '#000';
-  T.fillRect(0, TEXTO_Y0, W, TEXTO_Y1 - TEXTO_Y0);
-  T.font = `italic 800 ${Math.round(TEXTO.tam * z * 10) / 10}px Poppins`;
-  T.textAlign = 'center';
-  T.textBaseline = 'alphabetic';
-  T.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 3; i++) {
-    T.fillStyle = CORES[i];
-    for (const l of linhas) T.fillText(l.txt, W / 2 + off[i][0], l.y + off[i][1]);
-  }
-  T.globalCompositeOperation = 'source-over';
-
-  X.fillStyle = '#000';
-  X.fillRect(0, TEXTO_Y0, W, TEXTO_Y1 - TEXTO_Y0);
-  const lista = g > 0.02 ? faixas(r, Math.round(3 + 8 * g), TEXTO_Y0 + 80, TEXTO_Y1 - 60, 140 * g, 3, 10 + 25 * g) : [];
-  deslocar(X, camT, lista, TEXTO_Y0, TEXTO_Y1);
-  if (g > 0.15) {
-    for (let i = 0; i < 1 + Math.floor(r() * 3 * g); i++) {
-      const h = 6 + r() * 22;
-      tingir(X, 0, TEXTO_Y0 + 90 + r() * 220, W, h, escolha(r, AZUIS));
-    }
-  }
+  Tx.clearRect(0, TEXTO_Y0, W, TEXTO_Y1 - TEXTO_Y0);
+  Tx.font = `italic 800 ${Math.round(TEXTO.tam * z * 10) / 10}px Poppins`;
+  Tx.textAlign = 'center';
+  Tx.textBaseline = 'alphabetic';
+  Tx.fillStyle = TEXTO.cor;
+  for (const l of linhas) Tx.fillText(l.txt, W / 2, l.y);
   // revelação parcial (fatias apagadas)
-  X.fillStyle = '#000';
   for (const l of linhas) {
-    const topo = l.y - 66 * z;
+    const topo = l.y - 62 * z;
     const fat = 9;
-    const hF = (90 * z) / fat;
+    const hF = (84 * z) / fat;
     for (let j = 0; j < fat; j++) {
-      const some = r() > l.rev || (g > 0.5 && r() < 0.18 * g);
-      if (some) X.fillRect(0, topo + j * hF, W, hF + 1);
+      if (r() > l.rev || (g > 0.5 && r() < 0.18 * g)) Tx.clearRect(0, topo + j * hF, W, hF + 1);
     }
   }
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.drawImage(camX, 0, TEXTO_Y0, W, TEXTO_Y1 - TEXTO_Y0, 0, TEXTO_Y0, W, TEXTO_Y1 - TEXTO_Y0);
-  ctx.globalCompositeOperation = 'source-over';
+  S.drawImage(camTx, 0, TEXTO_Y0, W, TEXTO_Y1 - TEXTO_Y0, 0, TEXTO_Y0, W, TEXTO_Y1 - TEXTO_Y0);
+  return g > 0.02 ? faixas(r, Math.round(3 + 8 * g), TEXTO_Y0 + 30, TEXTO_Y1 - 20, 140 * g, 3, 10 + 25 * g) : [];
 }
 
 // ───────────────────────── "TV desligando" ─────────────────────────
@@ -604,6 +627,11 @@ async function iniciar() {
     console.warn('Fonte Poppins não carregou');
   }
   ARTE = criarArte();
+  camE = await prepararEmblema();
+  FUNDO_GR = S.createRadialGradient(960, 470, 0, 960, 470, 1150);
+  FUNDO_GR.addColorStop(0, FUNDO.centro);
+  FUNDO_GR.addColorStop(0.5, '#f1f2f4');
+  FUNDO_GR.addColorStop(1, FUNDO.borda);
   window.__duration = DURACAO;
   window.__fps = FPS;
   window.__seek = (t) => quadro(t);

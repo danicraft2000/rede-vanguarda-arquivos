@@ -1,4 +1,4 @@
-"""Monta a trilha da versão longa (20 s) da vinheta de encerramento.
+"""Monta a trilha (12 s) da vinheta de encerramento com o emblema dos 4 anos.
 
 Usa só o áudio da referência curta (5 s) que o canal já usa:
   - abertura glitch: referência 0–2,40 s, com um trecho de glitch repetido (+1,00 s)
@@ -6,10 +6,10 @@ Usa só o áudio da referência curta (5 s) que o canal já usa:
   - cauda / reverb:  referência 3,40–5,04 s
   - cama ambiente:   "paulstretch" (esticamento espectral) da batida do texto,
                      filtrado em graves/médios, por baixo da parte parada
-  - blips glitch nas trocas de frase (8 s, 11 s e 14 s)
+  - blip glitch na troca de frase (7 s)
   - gaguejo (stutter) crescente e batida final, para o desligamento
 
-Uso:  python3 audio/montar_audio.py assets/referencia-encerramento.wav assets/audio-encerramento-longa.wav
+Uso:  python3 audio/montar_audio.py assets/referencia-encerramento.wav assets/audio-encerramento.wav
 Os tempos aqui são os mesmos de src/config.js (TL).
 """
 import sys
@@ -18,12 +18,12 @@ import wave
 import numpy as np
 
 SR = 48000
-DUR = 20.0
+DUR = 12.0
 REPEAT_AT = 1.32          # ponto da referência onde entra a repetição do glitch
 REPEAT_FROM = 0.32        # trecho repetido: 0,32–1,32 s (1,00 s)
 SHIFT = REPEAT_AT - REPEAT_FROM  # tudo depois do corte anda +1,00 s
-BLIPS = [(8.0, 0.86, 1.06, 0.62), (11.0, 1.30, 1.78, 0.85), (14.0, 0.30, 0.50, 0.62)]
-STUTTER_START, OUTRO_HIT = 16.6, 17.4
+BLIPS = [(7.0, 0.86, 1.06, 0.62)]
+STUTTER_START, OUTRO_HIT = 9.2, 10.0
 
 
 def ler(caminho):
@@ -137,10 +137,10 @@ def main(ref_path, out_path):
         t += d
         k += 1
 
-    # 6) batida final + cauda (termina em 20 s)
+    # 6) batida final + cauda (termina em DUR)
     colar(mix, fade(R(2.40, 3.40), 0.004, 0.004), OUTRO_HIT)
     colar(mix, fade(R(3.40, 5.03), 0.004, 0.05), OUTRO_HIT + 1.0)
-    mix[-s(0.25):] *= np.linspace(1, 0, s(0.25))[:, None]
+    mix[-s(0.35):] *= np.linspace(1, 0, s(0.35))[:, None]
 
     pk = np.abs(mix).max()
     if pk > 10 ** (-1 / 20):

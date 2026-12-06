@@ -2,10 +2,10 @@
   "name": "rva-vinheta-encerramento-4-anos",
   "version": "1.0.0",
   "private": true,
-  "description": "Vinheta de encerramento (versão longa, 20 s) dos 4 anos do Grupo RVA de Produções",
+  "description": "Vinheta de encerramento (12 s, emblema prateado dos 4 anos) do Grupo RVA de Produções",
   "type": "module",
   "scripts": {
-    "audio": "python3 audio/montar_audio.py assets/referencia-encerramento.wav assets/audio-encerramento-longa.wav",
+    "audio": "python3 audio/montar_audio.py assets/referencia-encerramento.wav assets/audio-encerramento.wav",
     "previa": "node render/server.mjs",
     "quadros": "node render/render.mjs",
     "mp4": "node render/render.mjs --mp4"

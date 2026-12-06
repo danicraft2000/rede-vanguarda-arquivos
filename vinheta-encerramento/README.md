@@ -1,53 +1,57 @@
-# Vinheta de encerramento — 4 Anos RVA (versão longa)
+# Vinheta de encerramento — 4 Anos RVA (emblema prateado, 12 s)
 
-Recriação, em versão longa (20 s), da vinheta curta de encerramento (5 s) do
-Grupo RVA de Produções, para usar no fim dos vídeos do canal com a **tela final
-do YouTube** (que dura de 5 a 20 s).
+Vinheta de encerramento glitch do Grupo RVA de Produções com o **emblema dos 4 anos**
+(disco prateado cortado pelo "4" + logo RVA colorido), para usar no fim dos vídeos
+com a **tela final do YouTube** (5 a 20 s).
 
-- 1920×1080, 30 fps, 600 quadros, H.264 + AAC
-- Logo RVA redesenhado em vetor (branco + triângulo prateado, como na referência)
+- 1920×1080, 30 fps, 360 quadros (12 s), H.264 + AAC
+- Disco prateado: `assets/emblema-4anos.jpg` (recorte da imagem do emblema)
+- Logo RVA redesenhado em vetor por cima do disco (nítido e com variantes para o glitch)
 - Fonte dos textos: Poppins ExtraBold Itálico (SIL OFL, `assets/fonts/OFL-Poppins.txt`)
+
+A versão anterior (20 s, fundo preto, logo branco/prateado) está no commit `322d49c`.
 
 ## Roteiro
 
 | Tempo | O que acontece |
 |---|---|
-| 0,0–3,4 s | Abertura glitch: logo surge minúsculo e azul, cresce entre RGB separado, blocos de ruído, contorno, ondas, borrões e fatias (a trilha repete o trecho de glitch da referência para estender) |
-| 3,1–3,4 s | Logo assenta (franja laranja/azul) |
-| 3,4–4,3 s | Logo sobe e diminui; "OFICIAL PRODUÇÕES" e "Se Inscreva!" entram com glitch |
-| 4,3–16,6 s | Parte parada (cama sonora em C#), micro-glitches e trocas de frase com glitch:<br>8 s "Obrigado por assistir!" · 11 s **"4 Anos de RVA!"** (o triângulo ganha as cores oficiais e fica assim até o fim) · 14 s "Se Inscreva!" |
-| 16,6–18,2 s | Gaguejo crescente e glitch pesado na batida final |
-| 18,2–19 s | "TV desligando" (linha → ponto) |
-| 19–20 s | Preto com a cauda do som |
+| 0,0–0,27 s | Preto, logo minúsculo azul |
+| 0,27–3,4 s | O fundo claro liga e o emblema surge entre falhas digitais: RGB separado, blocos de ruído (azuis e nas cores oficiais), negativo, contorno, fatias, ondas, borrões, disco desalinhado |
+| 3,1–3,4 s | Emblema assenta |
+| 3,4–4,3 s | Emblema sobe e diminui; "OFICIAL PRODUÇÕES" e "Se Inscreva!" entram com glitch |
+| 4,3–9,2 s | Parte parada: reflexo de luz passando no disco (4,5 s e 7,9 s), micro-glitches e troca para "Obrigado por assistir!" aos 7 s |
+| 9,2–10,8 s | Gaguejo crescente e glitch pesado na batida final |
+| 10,8–11,6 s | "TV desligando" (linha → ponto) |
+| 11,6–12 s | Preto com a cauda do som |
 
-Logo e textos ficam no centro; as laterais (≈ 0–620 px e 1300–1920 px) ficam livres
-para os quadros de vídeo da tela final, e o botão de inscrição cabe abaixo do texto.
+O emblema e os textos ficam no centro; as laterais ficam livres para os quadros de
+vídeo da tela final.
 
 ## Como gerar
 
 Precisa de Node 18+, Python 3 com numpy, ffmpeg e Playwright (Chromium).
 
 ```bash
-# 1) trilha longa a partir do áudio da referência (WAV 48 kHz estéreo)
+# 1) trilha (12 s) a partir do áudio da referência curta (WAV 48 kHz estéreo)
 ffmpeg -i referencia.mp4 -vn -ac 2 -ar 48000 assets/referencia-encerramento.wav
 npm run audio
 
 # 2) prévia no navegador (com som e barra de tempo): http://localhost:5173/
 npm run previa
 
-# 3) quadros + MP4  (pode renderizar por partes: --de 0 --ate 149)
+# 3) quadros + MP4  (pode renderizar por partes: --de 0 --ate 89)
 npm run quadros
-npm run mp4          # → out/RVA_4anos_encerramento_longa_1080p.mp4
+npm run mp4          # → out/RVA_4anos_encerramento_emblema_1080p.mp4
 ```
 
-Fotos de conferência: `node render/render.mjs --fotos 1.4,6,12`.
+Fotos de conferência: `node render/render.mjs --fotos 1.4,6,9`.
 
 ## Arquivos
 
-- `src/config.js` — textos, frases e tempos (fácil de trocar, ex.: "GRUPO RVA DE PRODUÇÕES")
-- `src/logo.js` — logo RVA em vetor e suas variantes (mono, cor, contorno, amarelo)
+- `src/config.js` — duração, textos, frases, tempos e posições (fácil de trocar)
+- `src/logo.js` — logo RVA em vetor e suas variantes (cor, mono, contorno, amarelo)
 - `src/main.js` — cena e efeitos de glitch (Canvas 2D, determinístico por quadro)
-- `audio/montar_audio.py` — monta a trilha de 20 s com cortes da referência
+- `audio/montar_audio.py` — monta a trilha com cortes da referência
 - `render/` — servidor local e renderizador (Playwright → JPEG → ffmpeg)
 
 Os áudios (`assets/*.wav`) e o vídeo final (`out/`) não vão para o git.
