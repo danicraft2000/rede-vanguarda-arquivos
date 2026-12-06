@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encerramento 4 Anos RVA</title>
+<style>
+  @font-face {
+    font-family: 'Poppins';
+    font-style: italic;
+    font-weight: 800;
+    src: url('assets/fonts/poppins-latin-800-italic.woff2') format('woff2');
+  }
+  html, body { margin: 0; background: #0b0b0e; color: #ddd; font: 14px system-ui, sans-serif; }
+  #palco { max-width: min(100vw, calc((100vh - 64px) * 16 / 9)); margin: 0 auto; }
+  canvas { width: 100%; height: auto; display: block; background: #000; }
+  #ctl { display: flex; gap: 12px; align-items: center; padding: 12px 16px; max-width: 1200px; margin: 0 auto; }
+  #ctl input[type=range] { flex: 1; }
+  #ctl button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid #444; background: #1b1b22; color: #eee; cursor: pointer; }
+  #tempo { font-variant-numeric: tabular-nums; min-width: 170px; text-align: right; }
+  body.render { background: #000; }
+  body.render #ctl { display: none; }
+  body.render #palco { max-width: none; }
+  body.render canvas { width: 1920px; height: 1080px; }
+</style>
+</head>
+<body>
+  <div id="palco"><canvas id="tela"></canvas></div>
+  <div id="ctl">
+    <button id="play">▶ Tocar</button>
+    <input id="pos" type="range" min="0" max="20" step="0.0333" value="0">
+    <span id="tempo">0,00 s</span>
+  </div>
+  <audio id="som" src="assets/audio-encerramento-longa.wav" preload="auto"></audio>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
