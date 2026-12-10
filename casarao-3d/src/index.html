@@ -85,9 +85,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--accent); marg
 .rotulo.carro { text-align: center; line-height: 1.25; }
 .rotulo.carro b { display: block; font-size: 12.5px; }
 .rotulo.carro span { font-weight: 600; color: var(--ink-2); font-size: 11.5px; }
-.rotulo.nivel { text-align: left; line-height: 1.25; padding: 6px 11px; border-left: 4px solid var(--accent, #0f766e); max-width: 240px; }
-.rotulo.nivel b { display: block; font-size: 13.5px; }
-.rotulo.nivel span { font-weight: 600; color: var(--ink-2); font-size: 11.5px; }
+.rotulo.sala { white-space: normal; max-width: 150px; text-align: center; line-height: 1.2; padding: 5px 9px; }
+.rotulo.camada { text-align: left; line-height: 1.25; padding: 6px 11px; border-left: 4px solid var(--accent, #0f766e); max-width: 240px; }
+.rotulo.camada b { display: block; font-size: 13.5px; }
+.rotulo.camada span { font-weight: 600; color: var(--ink-2); font-size: 11.5px; }
 
 /* cartão da área */
 .cartao { position: fixed; left: calc(12px + var(--sal)); top: calc(84px + var(--sat)); width: min(380px, calc(100vw - 24px)); max-height: calc(100% - 84px - 170px - var(--sat) - var(--sab)); overflow: auto; padding: 18px 18px 16px; }
@@ -104,6 +105,13 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--accent); marg
 .acao { min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-weight: 700; font-size: 14px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; }
 .acao.forte { background: var(--ink); color: #fff; border-color: var(--ink); }
 .acao svg { width: 18px; height: 18px; }
+.cartao details.lista { margin-top: 12px; }
+.cartao details.lista summary { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-weight: 700; font-size: 14px; cursor: pointer; list-style: none; }
+.cartao details.lista summary::-webkit-details-marker { display: none; }
+.cartao details.lista summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-2px, -2px); }
+.cartao details.lista[open] summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+.cartao details.lista ul { columns: 2; column-gap: 14px; display: block; }
+.cartao details.lista li { break-inside: avoid; margin-bottom: 6px; }
 
 /* andares */
 .niveis { position: fixed; right: calc(12px + var(--sar)); top: calc(84px + var(--sat)); width: 230px; padding: 8px; display: flex; flex-direction: column; gap: 4px; max-height: calc(100% - 84px - 110px - var(--sat) - var(--sab)); overflow: auto; }
@@ -213,6 +221,14 @@ table.tabela { width: 100%; border-collapse: collapse; margin-top: 10px; font-si
   .niveis { top: auto; bottom: calc(84px + var(--sab)); width: auto; left: calc(12px + var(--sal)); flex-direction: row; overflow-x: auto; max-height: none; }
   .niveis h2 { display: none; }
   .nivel { flex: none; }
+}
+@media (min-width: 761px) { .cartao.andar { top: auto; bottom: calc(12px + var(--sab)); width: min(350px, calc(50vw - 232px)); max-height: calc(100% - 120px - var(--sat) - var(--sab)); } }
+/* tablet em pé: andares numa fileira embaixo, cartão do andar logo acima */
+@media (min-width: 761px) and (max-aspect-ratio: 4/5) {
+  .niveis { top: auto; bottom: calc(86px + var(--sab)); left: 50%; right: auto; transform: translateX(-50%); width: auto; max-width: calc(100vw - 24px); flex-direction: row; overflow-x: auto; max-height: none; scrollbar-width: none; }
+  .niveis h2 { display: none; }
+  .nivel { flex: none; }
+  .cartao.andar { bottom: calc(160px + var(--sab)); width: min(380px, calc(100vw - 24px)); max-height: 40%; }
 }
 @media (max-height: 600px) and (min-width: 761px) { .cartao { max-height: calc(100% - 96px - 120px); } .marca p { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

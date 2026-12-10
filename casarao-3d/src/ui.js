@@ -195,6 +195,7 @@ export class UI {
       el('button', { class: 'ico fechar', 'aria-label': 'Fechar', html: I.x, onclick: () => this.app.selectArea(null) })));
     c.append(el('p', { text: inf.desc }));
     c.append(el('ul', {}, ...inf.dest.map(d => el('li', { text: d }))));
+    c.classList.remove('andar');
     c.append(el('div', { class: 'custo', text: inf.custo }));
     const acoes = el('div', { class: 'acoes' });
     acoes.append(el('button', { class: 'acao forte', html: `${I.pe}Andar por aqui`, onclick: () => this.app.walkAt(id) }));
@@ -205,18 +206,36 @@ export class UI {
   }
   showLevelCard(lv, rooms) {
     const c = this.card; c.replaceChildren();
-    for (const [k, b] of Object.entries(this.nivelBtns)) b.setAttribute('aria-pressed', String(k === (lv?.id ?? 'todos')));
+    for (const [k, b] of Object.entries(this.nivelBtns)) {
+      const on = k === (lv?.id ?? 'todos'); b.setAttribute('aria-pressed', String(on));
+      if (on && this.niveis.scrollWidth > this.niveis.clientWidth) this.niveis.scrollTo({ left: b.offsetLeft - (this.niveis.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+    }
     if (!lv) {
       c.append(el('div', { class: 'topo' }, el('div', { class: 'n', html: I.andares.replace('currentColor', '#fff') }), el('h2', { text: 'Mansão: 6 níveis' })),
-        el('p', { text: 'A mansão separada em camadas, do 2º subsolo ao 4º andar. Toque num nível na lista para ver os cômodos com os nomes.' }),
-        el('ul', {}, ...[...LEVELS].reverse().map(l => el('li', { text: `${l.nome}: ${l.tema}` }))));
+        el('p', { text: 'A mansão separada em camadas, do 2º subsolo ao 4º andar, com os móveis de cada cômodo. Toque num nível na lista para ver os nomes dos ambientes.' }));
     } else {
       const named = rooms.filter(r => r.tipo !== 'core');
       c.append(el('div', { class: 'topo' }, el('div', { class: 'n', html: I.andares.replace('currentColor', '#fff') }), el('h2', { text: `${lv.nome}: ${lv.tema}` })),
         el('p', { text: `${named.length} ambientes, mais escadas e elevadores. Arraste para girar e use dois dedos para chegar perto.` }),
-        el('ul', {}, ...named.map(r => el('li', { text: r.nome }))));
+        el('details', { class: 'lista' }, el('summary', { text: `Lista dos ${named.length} ambientes` }),
+          el('ul', {}, ...named.map(r => el('li', { text: r.nome })))));
     }
+    c.classList.add('andar');
     c.classList.remove('hidden'); c.scrollTop = 0;
+  }
+  // área da tela que os painéis não cobrem (para enquadrar a câmera)
+  safeRect() {
+    const W = innerWidth, H = innerHeight, M = 10;
+    let l = M, t = M, r = W - M, b = H - M;
+    const rect = (e) => (e && !e.classList.contains('hidden') && e.getClientRects().length ? e.getBoundingClientRect() : null);
+    for (const e of document.querySelectorAll('.marca, .ferramentas')) { const q = rect(e); if (q && q.bottom < H * 0.3) t = Math.max(t, q.bottom + M); }
+    for (const e of [document.querySelector('.modos'), this.tourBox, this.areasRow]) { const q = rect(e); if (q && q.top > H * 0.5) b = Math.min(b, q.top - M); }
+    const n = rect(this.niveis);
+    if (n) { if (n.left > W * 0.5) r = Math.min(r, n.left - M); else if (n.top > H * 0.5) b = Math.min(b, n.top - M); }
+    // o cartão do andar fica no canto de baixo à esquerda, que a vista em diagonal deixa vazio
+    if (r - l < W * 0.4) { l = M; r = W - M; }
+    if (b - t < H * 0.35) { t = M; b = H - M; }
+    return { l, t, r, b, W, H };
   }
   hideCard() {
     this.sel = null; this.card.classList.add('hidden');
@@ -428,10 +447,12 @@ export class UI {
   }
 
   fullscreen() {
+    const nope = () => this.toast('A tela cheia não está disponível aqui. No tablet, use o menu do navegador.');
     try {
-      if (document.fullscreenElement) document.exitFullscreen?.();
-      else (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)?.call(document.documentElement);
-    } catch (e) { /* tela cheia indisponível */ }
+      const d = document.documentElement, req = d.requestFullscreen || d.webkitRequestFullscreen;
+      const p = document.fullscreenElement ? document.exitFullscreen?.() : req ? req.call(d) : (nope(), null);
+      p?.catch?.(nope);
+    } catch (e) { nope(); }
   }
   toast(text) {
     const t = el('div', { class: 'aviso glass', role: 'status', text });

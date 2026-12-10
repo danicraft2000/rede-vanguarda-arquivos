@@ -49,6 +49,7 @@ export class CameraRig {
     const prev = this.mode; this.mode = mode; this.tour = null;
     this.orbit.enabled = mode !== 'pe' && mode !== 'tour';
     if (mode === 'pe') {
+      this.fly = null;   // um voo em andamento não pode segurar o pedestre no alto
       const t = prev === 'pe' ? this.walk.pos : this.orbit.target;
       this.walk.pos.set(t.x, 0, t.z);
       const d = _v.subVectors(this.orbit.target, this.cam.position);
@@ -69,6 +70,7 @@ export class CameraRig {
 
   // Coloca o pedestre num ponto (olhando para "look").
   placeWalker(x, z, lx, lz) {
+    this.fly = null;
     this.walk.pos.set(x, 0, z); this._resolve(this.walk.pos);
     this.walk.yaw = Math.atan2(-(lx - x), -(lz - z)); this.walk.pitch = -0.04;
     this.walk.y = this.floorAt(x, z) + 1.65;

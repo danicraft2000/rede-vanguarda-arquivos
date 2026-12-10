@@ -1203,13 +1203,22 @@ function buildLevel(lv) {
   return { g, rooms };
 }
 
+const smooth01 = (n) => n * n * (3 - 2 * n);
+
 // ---------- modo Andares ----------
 export function setupInteriores(scene) {
   const root = new THREE.Group(); root.name = 'mansao-interiores'; root.visible = false; scene.add(root);
   const built = new Map();
   const get = (lv) => { let L = built.get(lv.id); if (!L) { L = buildLevel(lv); built.set(lv.id, L); root.add(L.g); } return L; };
+  // luz das salas à noite: um refletor alto sobre o andar mostrado (criado já no início para não recompilar materiais)
+  const spot = new THREE.SpotLight(0xffe2bf, 0, 0, 0.62, 0.5, 0);
+  spot.castShadow = false; scene.add(spot, spot.target);
+  let spotOn = false;
+  const spotI = () => { spot.intensity = spotOn ? 1.5 * smooth01(world.night) : 0; };
+  world.hourFns.push(spotI);
+  const aim = (x, y, z, h, ang) => { spot.position.set(x, y + h, z); spot.target.position.set(x, y, z); spot.target.updateMatrixWorld(); spot.angle = ang; spotOn = true; spotI(); };
   world.showInteriors = (id) => {
-    if (!id) { root.visible = false; if (world.mansionExterior) world.mansionExterior.visible = true; return null; }
+    if (!id) { root.visible = false; spotOn = false; spotI(); if (world.mansionExterior) world.mansionExterior.visible = true; return null; }
     mats();
     root.visible = true; if (world.mansionExterior) world.mansionExterior.visible = false;
     const asp = innerWidth / Math.max(1, innerHeight), fit = Math.max(1, Math.pow(1.45 / asp, 0.85));
@@ -1221,8 +1230,15 @@ export function setupInteriores(scene) {
         L.g.visible = true; L.g.position.set(0, y, -i * SZ);
         levels.push({ nome: l.nome, tema: l.tema, x: l.x0 + 1.5, y: y + 2.6, z: l.z1 - i * SZ });
       });
-      const t = [0, P + 19, -19], d = 132 * fit, dir = [0.42, 0.40, 0.81];
-      return { rooms: [], levels, view: { pos: t.map((v, j) => v + dir[j] * d), target: t } };
+      const t = [-5, P + 19, -16], d = 104 * fit, dir = [0.42, 0.40, 0.81];
+      aim(0, P + 0.4 + SY * 2.5, -SZ * 2.5, 90, 0.62);
+      const pts = [];
+      LEVELS.forEach((l, i) => {
+        const y = P + 0.4 + i * SY, dz = -i * SZ;
+        for (const x of [l.x0, l.x1]) for (const z of [l.z0, l.z1]) pts.push([x, y, z + dz], [x, y + WALL_H, z + dz]);
+        pts.push([l.x0 - 16, y + 2.6, l.z1 + dz]);   // espaço do rótulo do nível
+      });
+      return { rooms: [], levels, pts, dir, view: { pos: t.map((v, j) => v + dir[j] * d), target: t } };
     }
     const L = get(lv);
     for (const [k, o] of built) o.g.visible = k === id;
@@ -1231,7 +1247,11 @@ export function setupInteriores(scene) {
     const rooms = L.rooms.map(r => ({ nome: r.nome, tipo: r.tipo, cx: (r.x0 + r.x1) / 2, cy: y0 + 2.4, cz: (r.z0 + r.z1) / 2 }));
     const w = lv.x1 - lv.x0, dp = lv.z1 - lv.z0;
     const t = [(lv.x0 + lv.x1) / 2, y0, (lv.z0 + lv.z1) / 2 + 2];
-    const d = (0.64 * w + 0.55 * dp) * fit + 6, dir = [0.30, 0.78, 0.55];
-    return { rooms, view: { pos: t.map((v, j) => v + dir[j] * d), target: t } };
+    // em pé (retrato) a câmera vem mais do leste, para o comprimento do andar ocupar a altura da tela
+    const d = (0.64 * w + 0.55 * dp) * fit + 6, dir = asp < 0.9 ? [0.58, 0.80, 0.22] : [0.30, 0.78, 0.55];
+    aim((lv.x0 + lv.x1) / 2, y0, (lv.z0 + lv.z1) / 2, 70, Math.atan(Math.hypot(w, dp) / 2 / 70) + 0.06);
+    const pts = [];
+    for (const x of [lv.x0, lv.x1]) for (const z of [lv.z0, lv.z1]) pts.push([x, y0, z], [x, y0 + WALL_H, z]);
+    return { rooms, pts, dir, view: { pos: t.map((v, j) => v + dir[j] * d), target: t } };
   };
 }

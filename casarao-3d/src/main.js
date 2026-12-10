@@ -118,9 +118,10 @@ async function start() {
       ui.clearLabels();
       const lv = LEVELS.find(l => l.id === id) || null;
       ui.showLevelCard(lv, res?.rooms || []);
-      if (lv) for (const r of res.rooms) if (r.tipo !== 'core') ui.addLabel(r.cx, r.cy, r.cz, r.nome);
-      for (const l of res.levels || []) ui.addLabel(l.x, l.y, l.z, l.nome, { sub: l.tema, cls: 'nivel' });
-      rig.flyTo(new THREE.Vector3(...res.view.pos), new THREE.Vector3(...res.view.target), 1.6);
+      if (lv) for (const r of res.rooms) if (r.tipo !== 'core') ui.addLabel(r.cx, r.cy, r.cz, r.nome, { cls: 'sala' });
+      for (const l of res.levels || []) ui.addLabel(l.x, l.y, l.z, l.nome, { sub: l.tema, cls: 'camada' });
+      const v = res.pts ? fitView(res.pts, res.dir, ui.safeRect()) : { pos: new THREE.Vector3(...res.view.pos), target: new THREE.Vector3(...res.view.target) };
+      rig.flyTo(v.pos, v.target, 1.6);
     },
     tourPause: () => { if (!rig.tour) return; rig.pauseTour(!rig.tour.paused); const T2 = rig.tour; ui.tourCaption(T2.stops[T2.i].id, T2.i, T2.stops.length, !T2.paused); },
     tourStep: (d) => { rig.pauseTour(false); rig.tourStep(d); },
@@ -143,6 +144,26 @@ async function start() {
   };
   const auto = new AutoQuality(applyQuality);
   function markShadows() { env.shadowDirty = true; }
+  // enquadra um conjunto de pontos na área livre da tela (entre os painéis), com a câmera na direção dir
+  function fitView(list, dir, safe) {
+    const { W, H } = safe;
+    const cam = new THREE.PerspectiveCamera(camera.fov, W / H, 0.5, 16000);
+    const D = new THREE.Vector3(...dir).normalize();
+    const pts = list.map(p => new THREE.Vector3(...p));
+    const bb = new THREE.Box3().setFromPoints(pts), tgt = bb.getCenter(new THREE.Vector3());
+    let d = bb.getSize(new THREE.Vector3()).length() * 1.2;
+    const sx0 = safe.l / W * 2 - 1, sx1 = safe.r / W * 2 - 1, sy0 = 1 - safe.b / H * 2, sy1 = 1 - safe.t / H * 2;
+    const v = new THREE.Vector3(), R = new THREE.Vector3(), U = new THREE.Vector3(), th = Math.tan(cam.fov * Math.PI / 360);
+    for (let it = 0; it < 8; it++) {
+      cam.position.copy(tgt).addScaledVector(D, d); cam.lookAt(tgt); cam.updateMatrixWorld();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of pts) { v.copy(p).project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+      R.setFromMatrixColumn(cam.matrixWorld, 0); U.setFromMatrixColumn(cam.matrixWorld, 1);
+      tgt.addScaledVector(R, ((x0 + x1) - (sx0 + sx1)) / 2 * d * th * cam.aspect).addScaledVector(U, ((y0 + y1) - (sy0 + sy1)) / 2 * d * th);
+      d *= Math.max((x1 - x0) / (sx1 - sx0), (y1 - y0) / (sy1 - sy0)) * 1.02;
+    }
+    return { pos: tgt.clone().addScaledVector(D, d), target: tgt };
+  }
   function resize() {
     const w = innerWidth, h = innerHeight;
     renderer.setSize(w, h, false);
