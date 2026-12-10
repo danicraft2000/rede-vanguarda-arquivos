@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { SITE, AREAS, ROADS, RING, PLAZAS, POOLS, COURTS, PLOTS, TOWERS, LEVELS } from '../src/layout.js';
+import { SITE, AREAS, ROADS, RING, PLAZAS, POOLS, COURTS, PLOTS, TOWERS, LEVELS, VESTIARIO } from '../src/layout.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const S = 2, M = 40;                       // 2 px por metro, margem de 40 px
@@ -120,12 +120,12 @@ for (const c of COURTS) {
   }
   g.push(R(c.x, c.z, c.w, c.d, 'fill="none" stroke="#2b3a2b" stroke-width="1.2" stroke-opacity="0.65"'));
   add(g.join(''));
-  add(label(c.x, c.z + c.d / 2 + 3.6, c.nome, 11));
+  if (c.nome.endsWith(' 1')) add(label(c.x, c.z - c.d / 2 - 3.2, c.nome.replace(/ 1$/, ' ×4'), 11));
 }
 // bebedouros e bancos ao longo do caminho da área de esportes
-for (let x = 180; x <= 296; x += 12) {
-  add(R(x, -112.2, 4, 1.2, 'fill="#8a5a33"'));
-  if ((x - 180) % 24 === 0) add(R(x + 6, -119.8, 1.4, 1.4, 'fill="#3aa0d8" stroke="#fff" stroke-width="0.8"'));
+for (let z = -256; z <= -70; z += 12) {
+  add(R(224.2, z, 1.2, 4, 'fill="#8a5a33"'));
+  if ((z + 256) % 24 === 0) add(R(229.8, z + 6, 1.4, 1.4, 'fill="#3aa0d8" stroke="#fff" stroke-width="0.8"'));
 }
 
 // ---------- plantação ----------
@@ -192,16 +192,20 @@ for (let i = 1; i < 8; i++) add(line(gal.x - gal.w / 2 + i * 8, gal.z - gal.d / 
 const cap = AREAS.find(a => a.id === 'capela');
 B.push(`<g>${R(cap.x, cap.z - 3.5, cap.w, 7, 'fill="#b9583a"')}${R(cap.x, cap.z + 3.5, cap.w, 7, 'fill="#9c4529"')}${line(cap.x - 16, cap.z, cap.x + 16, cap.z, 'stroke="#7d3520" stroke-width="1.4"')}</g>`);
 B.push(`<g>${R(cap.x + 13, cap.z, 7, 7, 'fill="#f3f1ea" stroke="#2f6db3" stroke-width="1.5"')}${line(cap.x + 9.5, cap.z - 3.5, cap.x + 16.5, cap.z + 3.5, 'stroke="#2f6db3" stroke-width="1"')}${line(cap.x + 16.5, cap.z - 3.5, cap.x + 9.5, cap.z + 3.5, 'stroke="#2f6db3" stroke-width="1"')}</g>`);
-// mansão em degraus + cúpula + pórtico
+// mansão moderna estilo Califórnia: volumes empilhados e deslocados, lajes brancas com beiral
 const man = AREAS.find(a => a.id === 'mansao');
 add(R(man.x, man.z, 80, 44, 'fill="none" stroke="#6d5c48" stroke-width="1.2" stroke-dasharray="6 5"'));
-B.push(R(man.x, man.z, 72, 36, 'fill="#ede3d1" stroke="#c7b694" stroke-width="1.2"'));
-B.push(R(man.x, man.z, 66, 32, 'fill="#e4d8c2" stroke="#b9a782" stroke-width="1"'));
-B.push(R(man.x, man.z, 58, 28, 'fill="#f4ede0" stroke="#bfae8a" stroke-width="1.2"'));
-B.push(C(man.x, man.z, 8, 'fill="url(#cupula)" stroke="#8a7440" stroke-width="1.2"'));
-for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; add(line(man.x, man.z, man.x + Math.cos(a) * 8, man.z + Math.sin(a) * 8, 'stroke="#8a7440" stroke-width="0.6" opacity="0.6"')); }
-B.push(R(man.x, 22, 26, 8, 'fill="#f6f0e4" stroke="#bfae8a" stroke-width="1.2"'));
-B.push(R(man.x, 28, 30, 4, 'fill="#e7dcc8" stroke="#cbbd9f" stroke-width="0.8"'));
+const vol = id => LEVELS.find(l => l.id === id);
+const slab = (l, o, a) => R((l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2, l.x1 - l.x0 + 2 * o, l.z1 - l.z0 + 2 * o, a);
+B.push(`<g>${slab(vol('t'), 1.5, 'fill="#f3f2ee" stroke="#9a9a94" stroke-width="1"')}${slab(vol('t'), -1, 'fill="#86a95f"')}</g>`);
+B.push(`<g>${slab(vol('a2'), 1.5, 'fill="#f5f4f0" stroke="#9a9a94" stroke-width="1"')}${slab(vol('a2'), -1, 'fill="url(#madeira)"')}</g>`);
+B.push(`<g>${slab(vol('a3'), 1.5, 'fill="#f7f6f2" stroke="#8f8f8a" stroke-width="1.1"')}${slab(vol('a3'), -1, 'fill="url(#madeira)"')}</g>`);
+B.push(`<g>${slab(vol('a4'), 3, 'fill="#fbfaf7" stroke="#8a8a85" stroke-width="1.2"')}${R(-6, -1, 40, 18, 'fill="url(#solar)" stroke="#9aa6b2" stroke-width="0.8"')}</g>`);
+B.push(R(32, 6, 9, 5, 'fill="url(#agua)" stroke="#f6f1e6" stroke-width="2"')); // piscina do terraço
+B.push(R(0, 25, 22, 12, 'fill="#fbfaf7" stroke="#8a8a85" stroke-width="1"')); // marquise de entrada
+add(R(-22, 22.5, 14, 3, 'fill="url(#agua)"'), R(22, 22.5, 14, 3, 'fill="url(#agua)"'));
+// vestiário da área de esportes
+B.push(R(VESTIARIO.x, VESTIARIO.z, VESTIARIO.w, VESTIARIO.d, 'fill="#f3f2ee" stroke="#8f8f8a" stroke-width="1"'), R(VESTIARIO.x, VESTIARIO.z, VESTIARIO.w - 6, VESTIARIO.d - 6, 'fill="#86a95f"'));
 // churrasqueira
 const ch = AREAS.find(a => a.id === 'churrasqueira');
 add(R(ch.x, ch.z, ch.w, ch.d, 'fill="#d9cbb1" rx="2"'));
@@ -267,6 +271,7 @@ PLOTS.forEach(p => block(p.x, p.z, p.w, p.d, 3));
 block(RING.x, RING.z, RING.rOut * 2, RING.rOut * 2, 4);
 block(220, 80, 72, 72, 3);
 block(0, 2, 80, 44, 4);
+block(VESTIARIO.x, VESTIARIO.z, VESTIARIO.w, VESTIARIO.d, 4);
 TOWERS.forEach(t => block(t.x, t.z, 30, 30, 0));
 const free = (x, z) => !blocked.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
 const trees = [];
@@ -288,8 +293,8 @@ for (const [x, z] of palms) {
 add(label(-0.2, 160, 'Avenida das Palmeiras', 11, `transform="rotate(-90 ${X(-0.2)} ${Y(160)})" fill="#f4f1e6" class="lblc"`));
 
 // ---------- marcadores numerados ----------
-const pos = { mansao: [0, -4], piscinas: [0, -92], fonte: [0, 70], plantacao: [-240, 147], esportes: [233, -116], mirante: [0, -246],
-  aquatico: [-218, -40], fortnite: [130, -228], portal: [0, 266], estacionamento: [-85, 236], galeria: [85, 236] };
+const pos = { mansao: [0, -4], piscinas: [0, -92], fonte: [0, 70], plantacao: [-240, 147], esportes: [227, -172], mirante: [0, -246],
+  aquatico: [-218, -40], portal: [0, 266], estacionamento: [-85, 236], galeria: [85, 236] };
 for (const a of AREAS) {
   const [x, z] = pos[a.id] || [a.x, a.z];
   add(`<g filter="url(#sombraLeve)"><circle cx="${X(x)}" cy="${Y(z)}" r="13" fill="#b4122b" stroke="#fff" stroke-width="2.5"/><text x="${X(x)}" y="${Y(z) + 0.5}" font-size="13" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">${a.n}</text></g>`);
@@ -302,7 +307,7 @@ const P = [];
 P.push(`<text x="${px}" y="${py}" font-size="30" font-weight="700" fill="#1d2a1f" font-family="Inter Display, Inter">Casarão da Rede</text>`);
 P.push(`<text x="${px}" y="${py += 36}" font-size="30" font-weight="700" fill="#1d2a1f" font-family="Inter Display, Inter">Vanguarda de Fãs</text>`);
 P.push(`<text x="${px}" y="${py += 30}" font-size="16" fill="#55605a">Plano de implantação · proposta para aprovação</text>`);
-P.push(`<text x="${px}" y="${py += 24}" font-size="16" fill="#1d2a1f">Terreno ~36 ha · Orçamento R$ 350 milhões</text>`);
+P.push(`<text x="${px}" y="${py += 24}" font-size="16" fill="#1d2a1f">Taubaté (SP) · ~36 ha · Orçamento R$ 350 milhões</text>`);
 py += 34;
 // norte e escala
 P.push(`<g transform="translate(${px + 14} ${py + 6})"><path d="M 0 -16 L 9 12 L 0 6 L -9 12 Z" fill="#1d2a1f"/><text x="0" y="-22" font-size="13" font-weight="700" text-anchor="middle" fill="#1d2a1f">N</text></g>`);
@@ -339,6 +344,7 @@ const defs = `<defs>
 <pattern id="travertino" width="12" height="6" patternUnits="userSpaceOnUse"><rect width="12" height="6" fill="#ece3d2"/><path d="M0 0H12M0 0V6" stroke="#dacdb4" stroke-width="0.7"/></pattern>
 <pattern id="sintetico" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#4c9a3d"/><rect width="8" height="16" fill="#47923a"/></pattern>
 <pattern id="areia" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#ead9ad"/><circle cx="2" cy="3" r="0.6" fill="#d8c48f"/></pattern>
+<pattern id="madeira" width="6" height="40" patternUnits="userSpaceOnUse"><rect width="6" height="40" fill="#b9845a"/><path d="M0 0V40" stroke="#9c6b45" stroke-width="0.8"/></pattern>
 <pattern id="solar" width="10" height="6" patternUnits="userSpaceOnUse"><rect width="10" height="6" fill="#26405f"/><path d="M0 0H10M0 0V6" stroke="#6f87a3" stroke-width="0.7"/></pattern>
 <linearGradient id="agua" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fdcec"/><stop offset="1" stop-color="#2a9cc4"/></linearGradient>
 <linearGradient id="abobada" x1="0" y1="0" x2="1" y2="0" spreadMethod="repeat" gradientTransform="scale(0.0625 1)"><stop offset="0" stop-color="#c9dde5"/><stop offset="0.5" stop-color="#f2f8fa"/><stop offset="1" stop-color="#c9dde5"/></linearGradient>

@@ -1,0 +1,14 @@
+{
+  "name": "casarao-3d",
+  "private": true,
+  "type": "module",
+  "description": "Casarão da Rede Vanguarda de Fãs: complexo residencial dos sonhos em 3D no navegador",
+  "scripts": {
+    "build": "node build.mjs",
+    "plano": "node plano/gerar-implantacao.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}
