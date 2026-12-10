@@ -1,0 +1,224 @@
+/* Palco lógico 960x540, renderizado com deviceScaleFactor 2 => 1920x1080. */
+@font-face { font-family: AGB; src: url(../assets/fonts/ITCAvantGardeStd-Bold.ttf); }
+@font-face { font-family: AGD; src: url(../assets/fonts/ITCAvantGardeStd-Demi.ttf); }
+
+:root {
+  --surface: #12141a;
+  --plane: #07080c;
+  --ink-1: #efefef;
+  --ink-2: #9c9c9c;
+  --grid: #2a2d35;
+  --axis: #474747;
+  --s1: #338ced;   /* série 1 (azul) */
+  --s2: #e76624;   /* série 2 (laranja) */
+  --s3: #00a888;   /* série 3 (água) */
+  --critico: #dc3c3d;
+  --bom: #0aac23;
+  --arco: linear-gradient(90deg, #ff2d2d, #ff8a00, #ffe600, #2bd94a, #19c3ff, #3d5bff, #b23cff);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 960px; height: 540px; overflow: hidden; background: #000; }
+body { font-family: AGD, sans-serif; color: var(--ink-1); -webkit-font-smoothing: antialiased; }
+
+#palco { position: relative; width: 960px; height: 540px; overflow: hidden; background: var(--plane); }
+#fundo, #gl, .cena, #moldura { position: absolute; inset: 0; }
+#gl { width: 960px; height: 540px; z-index: 4; }
+#fundo { z-index: 1; overflow: hidden; }
+.cena { z-index: 3; visibility: hidden; }
+#moldura { z-index: 8; pointer-events: none; }
+.cena .cab { position: absolute; left: 48px; top: 58px; }
+
+/* ---------- fundo: brilhos prismáticos + textura de pirâmides ---------- */
+.brilho { position: absolute; width: 760px; height: 760px; border-radius: 50%; }
+.piramides {
+  position: absolute; inset: -40px;
+  background-image: conic-gradient(from 45deg, rgba(255,255,255,.07) 0 25%, rgba(0,0,0,.35) 0 50%, rgba(255,255,255,.025) 0 75%, rgba(0,0,0,.5) 0);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 80% at 50% 55%, #000 10%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 80% at 50% 55%, #000 10%, transparent 75%);
+}
+.vinheta-escura { position: absolute; inset: 0; background: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 40%, rgba(0,0,0,.75) 100%); }
+
+/* ---------- moldura fixa (cabeçalho) ---------- */
+.selo { position: absolute; left: 32px; top: 22px; display: flex; align-items: center; gap: 10px; font-family: AGB; font-size: 11px; letter-spacing: .16em; color: var(--ink-2); }
+.selo .barra { width: 26px; height: 4px; border-radius: 2px; background: var(--arco); }
+.capitulo { position: absolute; right: 32px; top: 22px; font-family: AGB; font-size: 11px; letter-spacing: .16em; color: var(--ink-2); }
+.capitulo b { color: var(--ink-1); font-weight: normal; }
+
+/* ---------- tipografia ---------- */
+.kicker { font-family: AGB; font-size: 12px; letter-spacing: .2em; color: var(--ink-2); text-transform: uppercase; display: flex; align-items: center; gap: 10px; }
+.kicker::before { content: ''; width: 28px; height: 4px; border-radius: 2px; background: var(--arco); }
+.titulo { font-family: AGB; font-size: 40px; line-height: 1.02; letter-spacing: -.01em; margin-top: 10px; }
+.cromo {
+  background: linear-gradient(180deg, #ffffff 0%, #e9eef4 36%, #8d97a6 52%, #eef2f7 66%, #aab4c2 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  padding-top: .14em; padding-bottom: .04em;
+}
+.titulo.cromo, .heroi.cromo { margin-top: calc(10px - .14em); }
+.sub { font-size: 16px; line-height: 1.35; color: #d5d9e0; margin-top: 10px; max-width: 640px; }
+.nota { font-size: 11px; line-height: 1.4; color: var(--ink-2); }
+.esp { font-family: AGB; }
+
+/* ---------- cartões ---------- */
+.cartao { background: linear-gradient(180deg, rgba(30,33,42,.92), rgba(18,20,26,.92)); border: 1px solid rgba(255,255,255,.08); border-radius: 10px; }
+
+/* ---------- cena 1: abertura ---------- */
+#c-abertura-sobre .bloco { position: absolute; left: 0; right: 0; bottom: 46px; text-align: center; }
+#c-abertura-sobre .kicker { justify-content: center; }
+#c-abertura-sobre .titulo { font-size: 30px; }
+#c-abertura-sobre .sub { margin: 8px auto 0; font-size: 15px; }
+#flash { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 7; }
+
+/* ---------- cena 2: acervo ---------- */
+.tv { position: absolute; left: 270px; top: 70px; width: 420px; height: 315px; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 0 0 6px #1b1d24, 0 0 0 7px rgba(255,255,255,.12), 0 30px 80px rgba(0,0,0,.6); }
+.tv img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tv .linhas { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
+.tv .reflexo { position: absolute; inset: 0; background: radial-gradient(ellipse 90% 70% at 30% 15%, rgba(255,255,255,.10), transparent 60%); }
+.tv-rotulo { position: absolute; left: 270px; top: 400px; width: 420px; display: flex; justify-content: space-between; align-items: baseline; }
+.tv-rotulo .nome { font-family: AGB; font-size: 20px; }
+.tv-rotulo .tag { font-family: AGB; font-size: 11px; letter-spacing: .16em; color: var(--ink-2); }
+.ao-vivo { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--critico); margin-right: 6px; vertical-align: 1px; }
+
+#c-acervo .cab { position: absolute; left: 48px; top: 58px; }
+.grade { position: absolute; left: 48px; top: 150px; width: 864px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 12px; }
+.mini { position: relative; }
+.mini img { width: 100%; aspect-ratio: 4 / 3; height: auto; display: block; border-radius: 6px; object-fit: cover; }
+.mini .leg { display: flex; gap: 6px; align-items: baseline; margin-top: 4px; font-size: 11px; white-space: nowrap; }
+.mini .leg b { font-family: AGB; font-weight: normal; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mini .leg i { font-style: normal; color: var(--ink-2); margin-left: auto; font-variant-numeric: tabular-nums; }
+.grade .mini img { height: 92px; }
+.numeros { position: absolute; right: 48px; top: 64px; display: flex; gap: 28px; }
+.stat .v { font-family: AGB; font-size: 30px; line-height: 1; }
+.stat .r { font-size: 11px; color: var(--ink-2); margin-top: 5px; }
+
+/* ---------- cena 3: a ideia ---------- */
+#c-ideia .cab { position: absolute; left: 48px; top: 58px; width: 470px; }
+.pilares { position: absolute; left: 48px; top: 214px; width: 452px; display: flex; flex-direction: column; gap: 12px; }
+.pilar { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; }
+.pilar .ic { flex: 0 0 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; background: rgba(255,255,255,.06); }
+.pilar h3 { font-family: AGB; font-weight: normal; font-size: 16px; }
+.pilar p { font-size: 12.5px; line-height: 1.35; color: #c9ced6; margin-top: 3px; }
+.antes-depois { position: absolute; left: 532px; top: 70px; width: 380px; }
+.antes-depois .quadro { position: relative; width: 380px; height: 186px; border-radius: 10px; overflow: hidden; background: #000; }
+.antes-depois .quadro img { width: 100%; height: 100%; object-fit: cover; filter: saturate(1.05); }
+.antes-depois .rot { position: absolute; left: 10px; top: 10px; font-family: AGB; font-size: 10px; letter-spacing: .16em; padding: 5px 8px; border-radius: 4px; background: rgba(0,0,0,.65); }
+.antes-depois .seta { height: 34px; display: grid; place-items: center; }
+.quadro.depois { background: radial-gradient(ellipse at 50% 40%, #1d2130, #07080c 75%); }
+
+/* ---------- cena 4: 99freelas ---------- */
+#c-freelas .cab { position: absolute; left: 48px; top: 58px; }
+.passos { position: absolute; left: 48px; top: 206px; width: 864px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+.passo { position: relative; padding: 16px 14px 16px; min-height: 172px; }
+.passo .num { font-family: AGB; font-size: 28px; line-height: 1; }
+.passo h3 { font-family: AGB; font-weight: normal; font-size: 15px; line-height: 1.15; margin-top: 10px; }
+.passo p { font-size: 12px; line-height: 1.38; color: #c9ced6; margin-top: 6px; }
+.trilho { position: absolute; left: 48px; top: 196px; height: 3px; border-radius: 2px; background: var(--arco); }
+.rodape-taxa { position: absolute; left: 48px; top: 410px; width: 864px; padding: 14px 18px; display: flex; gap: 18px; align-items: center; }
+.rodape-taxa .v { font-family: AGB; font-size: 26px; white-space: nowrap; }
+.rodape-taxa p { font-size: 12.5px; line-height: 1.4; color: #d5d9e0; }
+
+/* ---------- cena 5: teto ---------- */
+#c-teto .centro { position: absolute; left: 0; right: 0; top: 120px; text-align: center; }
+#c-teto .kicker { justify-content: center; }
+.heroi { font-family: AGB; font-size: 118px; line-height: 1; letter-spacing: -.02em; margin-top: 18px; }
+.heroi small { font-size: 54px; vertical-align: 38px; margin-right: 10px; }
+#c-teto .sub { margin: 16px auto 0; text-align: center; max-width: 560px; }
+.regua { position: absolute; left: 100px; width: 760px; top: 420px; }
+.regua .trilho-teto { height: 8px; border-radius: 4px; background: rgba(255,255,255,.14); overflow: hidden; }
+.regua .enche { height: 100%; width: 0; border-radius: 4px; background: var(--ink-1); }
+.regua .marcas { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-2); margin-top: 8px; font-variant-numeric: tabular-nums; }
+
+/* ---------- cena 6: opção A ---------- */
+.cab-opcao { position: absolute; left: 48px; top: 58px; }
+.cab-opcao .titulo { font-size: 34px; }
+.letra-opcao { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; margin-right: 12px; font-family: AGB; font-size: 26px; color: #0b0b0b; background: linear-gradient(180deg, #fff, #b9c2cf); vertical-align: -6px; }
+.segbar-wrap { position: absolute; left: 100px; top: 196px; width: 760px; }
+.segbar-tit { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.segbar-tit .t { font-family: AGB; font-size: 14px; }
+.segbar-tit .s { font-size: 11px; color: var(--ink-2); }
+.segbar { position: relative; height: 28px; display: flex; gap: 2px; }
+.seg { height: 28px; border-radius: 4px; position: relative; overflow: visible; width: 0; }
+.seg span { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-family: AGB; font-size: 12px; color: #fff; white-space: nowrap; }
+.legenda { display: flex; gap: 20px; margin-top: 12px; font-size: 12px; color: var(--ink-1); }
+.legenda .it { display: flex; align-items: center; gap: 7px; }
+.legenda .sw { width: 10px; height: 10px; border-radius: 3px; }
+.tiles { position: absolute; left: 100px; top: 318px; width: 760px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.tile { padding: 14px 16px; }
+.tile .r { font-size: 11.5px; color: var(--ink-2); }
+.tile .v { font-family: AGB; font-size: 30px; line-height: 1; margin-top: 7px; }
+.tile .d { font-size: 11.5px; color: #c9ced6; margin-top: 6px; }
+.etapas { position: absolute; left: 100px; top: 428px; width: 760px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.etapa { display: flex; flex-direction: column; gap: 3px; padding: 9px 14px; }
+.etapa .l1 { display: flex; gap: 10px; align-items: baseline; }
+.etapa b { font-family: AGB; font-weight: normal; font-size: 12px; color: var(--ink-2); letter-spacing: .1em; white-space: nowrap; }
+.etapa .v { font-family: AGB; font-size: 17px; white-space: nowrap; }
+.etapa .e { font-size: 11px; color: #c9ced6; }
+.rodape { position: absolute; left: 48px; right: 48px; bottom: 22px; font-size: 10.5px; color: var(--ink-2); }
+
+/* ---------- cena 7: opção B ---------- */
+.niveis { position: absolute; left: 100px; top: 200px; width: 760px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.nivel { padding: 18px 18px 16px; }
+.nivel .r { font-family: AGB; font-size: 13px; letter-spacing: .12em; color: var(--ink-2); text-transform: uppercase; }
+.nivel .v { font-family: AGB; font-size: 38px; line-height: 1; margin-top: 10px; }
+.nivel .q { font-size: 12.5px; color: #d5d9e0; margin-top: 8px; }
+.nivel .conta { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08); display: grid; grid-template-columns: 1fr auto; row-gap: 5px; font-size: 12px; color: #c9ced6; font-variant-numeric: tabular-nums; }
+.nivel .conta .tot { font-family: AGB; color: var(--ink-1); }
+.nivel .ex { font-size: 11px; color: var(--ink-2); margin-top: 12px; line-height: 1.35; }
+.tabela-wrap { position: absolute; left: 48px; top: 170px; width: 864px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+table.lista { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+table.lista th { font-family: AGB; font-weight: normal; font-size: 10px; letter-spacing: .14em; color: var(--ink-2); text-align: left; padding: 0 6px 7px; border-bottom: 1px solid var(--axis); text-transform: uppercase; }
+table.lista td { padding: 5.6px 6px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+table.lista td.n { color: var(--ink-2); width: 26px; }
+table.lista td.dur, table.lista th.dur, table.lista td.val, table.lista th.val { text-align: right; }
+table.lista td.val { font-family: AGB; }
+.pill { display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 9px; border: 1px solid rgba(255,255,255,.2); color: #d5d9e0; }
+.pill.complexa { border-color: rgba(255,255,255,.45); color: #fff; }
+.grafico { position: absolute; left: 48px; top: 166px; width: 864px; height: 320px; }
+.grafico svg { overflow: visible; }
+.grafico text { font-family: AGD; fill: var(--ink-2); }
+
+/* ---------- cena 8: comparativo ---------- */
+.comp { position: absolute; left: 48px; top: 150px; width: 864px; }
+.comp .linha { display: grid; grid-template-columns: 210px 1fr 1fr; align-items: center; min-height: 47px; border-bottom: 1px solid var(--grid); }
+.comp .linha.cab-l { min-height: 50px; border-bottom: 1px solid var(--axis); }
+.comp .crit { font-size: 12.5px; color: var(--ink-2); }
+.comp .cel { font-size: 14px; display: flex; align-items: center; gap: 9px; padding-right: 16px; }
+.comp .cel .chk { flex: 0 0 18px; height: 18px; }
+.comp .col-t { font-family: AGB; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+.comp .col-t .letra-opcao { width: 30px; height: 30px; font-size: 18px; margin: 0; vertical-align: 0; border-radius: 7px; }
+.comp .col-t small { font-family: AGD; font-size: 11.5px; color: var(--ink-2); }
+.comp .chave { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--ink-2); margin-top: 12px; }
+
+/* ---------- cena 9: cronograma ---------- */
+.gantt { position: absolute; left: 48px; top: 160px; width: 864px; }
+.gantt .semanas { display: grid; grid-template-columns: 250px repeat(10, 1fr); font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; padding-bottom: 8px; border-bottom: 1px solid var(--axis); }
+.gantt .semanas div { text-align: center; }
+.gantt .fila { display: grid; grid-template-columns: 250px 1fr; align-items: center; height: 44px; border-bottom: 1px solid var(--grid); }
+.gantt .fila .nome { font-size: 13px; }
+.gantt .fila .nome small { display: block; font-size: 10.5px; color: var(--ink-2); margin-top: 2px; }
+.gantt .pista { position: relative; height: 44px; }
+.gantt .bar { position: absolute; top: 13px; height: 18px; border-radius: 4px; background: var(--s1); }
+.gantt .marco { position: absolute; top: 15px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink-1); box-shadow: 0 0 0 2px var(--plane); }
+.gantt .marco-l { position: absolute; top: 14px; font-family: AGB; font-size: 12px; white-space: nowrap; }
+.gantt .grade-v { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--grid); }
+.gantt-b { position: absolute; left: 48px; top: 440px; width: 864px; padding: 12px 16px; font-size: 12.5px; color: #d5d9e0; line-height: 1.4; }
+
+/* ---------- cena 10: recomendação ---------- */
+.reco { position: absolute; left: 48px; top: 150px; bottom: 88px; width: 470px; padding: 26px 26px; }
+.reco .selo-reco { font-family: AGB; font-size: 11px; letter-spacing: .16em; color: var(--ink-2); }
+.reco h3 { font-family: AGB; font-weight: normal; font-size: 30px; line-height: 1.1; margin-top: 10px; }
+.reco ul { list-style: none; margin-top: 22px; display: flex; flex-direction: column; gap: 16px; }
+.reco li { display: flex; gap: 10px; font-size: 14.5px; line-height: 1.4; color: #d5d9e0; }
+.reco li::before { content: ''; flex: 0 0 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: var(--ink-1); }
+.proximos { position: absolute; left: 546px; top: 150px; width: 366px; }
+.proximos h4 { font-family: AGB; font-weight: normal; font-size: 12px; letter-spacing: .16em; color: var(--ink-2); }
+.proximos ol { list-style: none; margin-top: 12px; display: flex; flex-direction: column; gap: 9px; }
+.proximos li { display: flex; gap: 12px; align-items: center; padding: 10px 12px; font-size: 13px; line-height: 1.3; }
+.proximos li b { flex: 0 0 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-family: AGB; font-weight: normal; font-size: 13px; color: #0b0b0b; background: linear-gradient(180deg, #fff, #b9c2cf); }
+
+/* ---------- cena 11: encerramento ---------- */
+#c-fim-sobre .bloco { position: absolute; left: 0; right: 0; top: 330px; text-align: center; }
+#c-fim-sobre .kicker { justify-content: center; }
+#c-fim-sobre .sub { margin: 10px auto 0; text-align: center; max-width: 800px; }
+#c-fim-sobre .nota { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; }

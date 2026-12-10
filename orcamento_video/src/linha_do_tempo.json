@@ -1,0 +1,25 @@
+{
+  "fps": 30,
+  "duracao": 190,
+  "cenas": {
+    "abertura": [0, 13],
+    "acervo": [13, 33],
+    "ideia": [33, 50],
+    "freelas": [50, 66],
+    "teto": [66, 74],
+    "opcaoA": [74, 98],
+    "opcaoB": [98, 134],
+    "comparativo": [134, 150],
+    "cronograma": [150, 164],
+    "recomendacao": [164, 180],
+    "fim": [180, 190]
+  },
+  "montagem": [
+    { "nome": "abertura", "n": 1, "ini": 13.4, "dur": 3.2 },
+    { "nome": "esporte", "n": 4, "ini": 16.6, "dur": 3.0 },
+    { "nome": "especial", "n": 7, "ini": 19.6, "dur": 3.2 },
+    { "nome": "aventura", "n": 17, "ini": 22.8, "dur": 3.2 }
+  ],
+  "flash": 5.0,
+  "letras_montam": [5.0, 36.2, 180.2]
+}

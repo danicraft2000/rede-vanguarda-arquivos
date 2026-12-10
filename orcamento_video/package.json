@@ -1,0 +1,14 @@
+{
+  "name": "orcamento-vinhetas-vanguarda",
+  "version": "1.0.0",
+  "description": "Vídeo de orçamento e plano para recriar as vinhetas da Rede Vanguarda (2004) em 3D",
+  "scripts": {
+    "conferir": "node tools/conferir_orcamento.mjs",
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "private": true,
+  "type": "module"
+}

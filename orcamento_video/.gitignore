@@ -1,0 +1,8 @@
+# dependências
+node_modules/
+# fontes comerciais (ITC Avant Garde) e o typeface gerado a partir delas: não versionar
+assets/fonts/
+# quadros, miniaturas e áudio extraídos do vídeo original de 2004: não versionar
+assets/ref/
+# renders e trilha gerada
+saida/
