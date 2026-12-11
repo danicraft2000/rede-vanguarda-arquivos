@@ -1,0 +1,5 @@
+# fontes comerciais (ITC Avant Garde) nao vao para o repositorio publico
+*.ttf
+*.otf
+identidade-2004/fontes/
+__pycache__/
