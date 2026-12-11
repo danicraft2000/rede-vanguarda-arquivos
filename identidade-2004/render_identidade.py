@@ -26,10 +26,12 @@ from PIL import Image
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-from texto import Fonte, com_especiais, contornos_texto, bbox_contornos  # noqa: E402
+from texto import Fonte, com_especiais  # noqa: E402
 from logo_v import CenaV  # noqa: E402
 from letreiro import letreiro  # noqa: E402
 from extrusao import Extrusao, rot  # noqa: E402
+import bloco  # noqa: E402
+from bloco import contornos_bloco  # noqa: E402
 
 W, H = 3840, 2160
 NOMES = {
@@ -98,26 +100,9 @@ def peca_logo(fonte, ss=3, log=print):
 def peca_empilhado(fonte, ss=2, log=print):
     """VAN / GUAR / DA extrudado e cromado, em perspectiva (enquadramento da vinheta)."""
     cap = fonte.cap
-    trk = -40
-
-    def linha(txt):
-        cs, _ = contornos_texto(fonte, com_especiais(txt), trk, seg_max=1.5)
-        return cs
-
-    def mover(cs, dx, dy):
-        return [c + np.array([dx, dy]) for c in cs]
-
-    L1, L2, L3 = linha("VAN"), linha("GUAR"), linha("DA")
-    g0, _, g1, _ = bbox_contornos(L2)
-    v0 = bbox_contornos(L1)[0]
-    d1 = bbox_contornos(L3)[2]
-    passo = 1.08 * cap
-    L2 = mover(L2, -g0, -passo)
-    L1 = mover(L1, -v0 + 0.25 * cap, 0)                 # VAN um pouco recuado para a direita
-    L3 = mover(L3, (g1 - g0) - d1, -2 * passo)          # DA alinhado a direita com GUAR
     op = (1100 * ss / 2) / cap                          # resolucao do plano do objeto
     log("    campo de distancia e normais dos contornos")
-    obj = Extrusao(L1 + L2 + L3, op, 0.30 * cap, 0.045 * cap)
+    obj = Extrusao(contornos_bloco(fonte), op, bloco.PROF * cap, bloco.CHANFRO * cap)
     capop = cap * op
     Z0 = 8.0 * capop
     f = 0.25 * H * Z0 / capop

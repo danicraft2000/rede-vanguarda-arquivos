@@ -42,3 +42,7 @@ Leva cerca de 1 minuto no total num processador de 4 núcleos.
   com o degradê horizontal medido no letreiro original. O chanfro usa a distância exata até os contornos da fonte.
 - `extrusao.py`: texto extrudado com chanfro arredondado, renderizado por fatias de profundidade em perspectiva,
   com normais exatas a partir dos contornos e reflexo de um ambiente de estúdio para o cromado.
+  O traçado dos raios (`tracar`) fica separado do sombreamento.
+- `bloco.py`: posição das linhas VAN / GUAR / DA (entrelinha, recuo do VAN, DA alinhado à direita).
+- `cena3d.py`: cena com vários objetos 3D num mesmo z-buffer, material por letra (cromado, plástico,
+  metal colorido, degradê) e camadas por grupo para efeitos 2D como brilho.

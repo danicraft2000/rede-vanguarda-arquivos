@@ -54,13 +54,13 @@ def ambiente_estudio(r, luzes=LUZES_ACO, faixa=FAIXA_ACO):
     return v[..., None] * (claro * t + escuro * (1 - t))
 
 
-def _amostrar(campo, u, v, larg=4096):
-    """Amostragem bilinear de um campo 2D em pontos soltos (cv2.remap aceita no maximo 32767 linhas)."""
+def _amostrar(campo, u, v, larg=4096, interp=cv2.INTER_LINEAR):
+    """Amostragem de um campo 2D em pontos soltos (cv2.remap aceita no maximo 32767 linhas)."""
     n = u.size
     m = -(-n // larg) * larg
     uu = np.full(m, -1e4, np.float32); vv = np.full(m, -1e4, np.float32)
     uu[:n] = u; vv[:n] = v
-    out = cv2.remap(campo, uu.reshape(-1, larg), vv.reshape(-1, larg), cv2.INTER_LINEAR,
+    out = cv2.remap(campo, uu.reshape(-1, larg), vv.reshape(-1, larg), interp,
                     borderMode=cv2.BORDER_REPLICATE)
     return out.reshape(-1)[:n]
 
@@ -144,14 +144,17 @@ def _dist_segmentos(x, y, A, B, N0, N1, k=8, bloco=400000):
 
 
 class Extrusao:
-    def __init__(self, contornos, op_por_unidade, profundidade, chanfro, pad=None):
-        """contornos em unidades da fonte (y para cima). profundidade/chanfro em unidades da fonte."""
+    def __init__(self, contornos, op_por_unidade, profundidade, chanfro, pad=None, grupos=None):
+        """contornos em unidades da fonte (y para cima). profundidade/chanfro em unidades da fonte.
+        grupos: lista opcional de listas de contornos (um material por grupo); o indice do grupo
+        vira o mapa de material (self.ids), lido em cada acerto."""
         X0, Y0, X1, Y1 = bbox_contornos(contornos)
         e = op_por_unidade
         pad = pad if pad is not None else int(0.06 * (Y1 - Y0) * e) + 8
         W = int(np.ceil((X1 - X0) * e)) + 2 * pad
         H = int(np.ceil((Y1 - Y0) * e)) + 2 * pad
-        m = rasterizar(contornos, e, (pad - X0 * e, pad + Y1 * e), (H, W))
+        desloc = (pad - X0 * e, pad + Y1 * e)
+        m = rasterizar(contornos, e, desloc, (H, W))
         dentro = m >= 0.5
         s = np.where(dentro, ndimage.distance_transform_edt(dentro) - 0.5,
                      -(ndimage.distance_transform_edt(~dentro) - 0.5)).astype(np.float32)
@@ -160,7 +163,7 @@ class Extrusao:
         # faixa junto ao contorno: distancia exata ate os segmentos e normal suavizada por vertice
         b_op = chanfro * e
         faixa = (s > -4) & (s < b_op + 4)
-        segs_a, segs_b, ns0, ns1 = _segmentos(contornos, e, (pad - X0 * e, pad + Y1 * e), m)
+        segs_a, segs_b, ns0, ns1 = _segmentos(contornos, e, desloc, m)
         yy, xx = np.nonzero(faixa)
         dist, n_u, n_v = _dist_segmentos(xx.astype(np.float64), yy.astype(np.float64), segs_a, segs_b, ns0, ns1)
         sinal = np.where(dentro[yy, xx], 1.0, -1.0)
@@ -175,7 +178,23 @@ class Extrusao:
         self.prof = profundidade * e
         self.b = chanfro * e
         self.e = e
-        self.origem_fonte = (pad - X0 * e, pad + Y1 * e)
+        self.origem_fonte = desloc
+        self.ids = None
+        if grupos is not None:
+            # material de cada pixel: grupo de maior cobertura; fora dos glifos, o do pixel de dentro mais proximo
+            melhor = np.zeros((H, W), np.float32)
+            idm = np.zeros((H, W), np.int16)
+            for k, g in enumerate(grupos):
+                c = rasterizar(g, e, desloc, (H, W))
+                maior = c > melhor
+                idm[maior] = k
+                melhor = np.maximum(melhor, c)
+            _, (iy, ix) = ndimage.distance_transform_edt(melhor < 0.5, return_indices=True)
+            self.ids = idm[iy, ix].astype(np.float32)
+
+    def centro_fonte(self):
+        """Centro do objeto (origem da pose) em unidades da fonte, y para cima."""
+        return ((self.uc - self.origem_fonte[0]) / self.e, -(self.vc - self.origem_fonte[1]) / self.e)
 
     def _inset(self, w):
         b = self.b
@@ -186,24 +205,30 @@ class Extrusao:
         P = (R @ pts.T).T + T
         return np.stack([K[0, 0] * P[:, 0] / P[:, 2] + K[0, 2], K[1, 1] * P[:, 1] / P[:, 2] + K[1, 2]], 1)
 
-    def render(self, W, H, f, cx, cy, R, T, ss=2, n_chanfro=40, passo_lado=None, ambiente=ambiente_estudio,
-               tinta=(0.86, 0.92, 0.95), progresso=None):
+    def tracar(self, W, H, f, cx, cy, R, T, ss=2, n_chanfro=40, passo_lado=None, escala=1.0, progresso=None):
+        """Lanca os raios em superamostragem ss e devolve os acertos.
+        Pose: ponto do objeto p = (u-uc, v-vc, w) em px do plano do objeto -> camera: R @ (p*escala) + T.
+        escala = unidades do mundo por px do objeto (1.0: mundo em px do objeto; 1/e: unidades da fonte).
+        Retorna dict: caixa (x0, y0, x1, y1) em px ss, ok (mascara da caixa) e, por acerto,
+        z (profundidade na camera), n (normal), d (direcao do raio), r (reflexo), u, v, w, k (fatia), id."""
         Wss, Hss = W * ss, H * ss
         # centros de pixel: pixel final x (centro x+0.5) <-> indice ss*(x+0.5)-0.5
         K = np.array([[f * ss, 0, cx * ss - 0.5], [0, f * ss, cy * ss - 0.5], [0, 0, 1.0]])
         T = np.asarray(T, np.float64)
+        Re = R * escala
         # caixa da projecao
         cs = []
         for u in (0, self.W):
             for v in (0, self.H):
                 for w in (0, self.prof):
                     cs.append([u - self.uc, v - self.vc, w])
-        pr = self.projetar(K, R, T, np.array(cs, float))
+        pr = self.projetar(K, Re, T, np.array(cs, float))
         x0 = int(max(0, np.floor(pr[:, 0].min()) - 2)); x1 = int(min(Wss, np.ceil(pr[:, 0].max()) + 2))
         y0 = int(max(0, np.floor(pr[:, 1].min()) - 2)); y1 = int(min(Hss, np.ceil(pr[:, 1].max()) + 2))
+        x1 = max(x1, x0); y1 = max(y1, y0)
         cw, ch = x1 - x0, y1 - y0
         Kc = K.copy(); Kc[0, 2] -= x0; Kc[1, 2] -= y0
-        r0, r1, r2 = R[:, 0], R[:, 1], R[:, 2]
+        r0, r1, r2 = Re[:, 0], Re[:, 1], Re[:, 2]
         # profundidades das fatias: densas no chanfro (uniformes no angulo), depois passo constante
         alf = np.linspace(0, np.pi / 2, n_chanfro + 1)
         ws = list(self.b * (1 - np.cos(alf)))
@@ -218,7 +243,7 @@ class Extrusao:
         f_hit = np.zeros((ch, cw), np.float32)
         f_prev = np.full((ch, cw), -1e4, np.float32)
         livre = np.ones((ch, cw), bool)
-        for k, w in enumerate(ws):
+        for k, w in enumerate(ws if cw > 0 and ch > 0 else []):
             Hk = Kc @ np.stack([r0, r1, r2 * w + T - r0 * self.uc - r1 * self.vc], 1)
             Sk = cv2.warpPerspective(self.s, Hk, (cw, ch), flags=cv2.INTER_LINEAR,
                                      borderMode=cv2.BORDER_CONSTANT, borderValue=-1e4)
@@ -239,10 +264,10 @@ class Extrusao:
         whit = np.where(kk > 0, wprev + frac * (ws[kk] - wprev), 0.0)
         yy, xx = np.nonzero(ok)
         d = np.stack([(xx - Kc[0, 2]) / Kc[0, 0], (yy - Kc[1, 2]) / Kc[1, 1], np.ones_like(xx, float)], 1)
-        npl = r2
-        t = ((r2[None] * whit[:, None] + T[None]) @ npl) / (d @ npl)
+        npl = R[:, 2]
+        t = ((npl[None] * (whit * escala)[:, None] + T[None]) @ npl) / (d @ npl)
         P = d * t[:, None]
-        p = (P - T[None]) @ R              # = R^T (P - T)
+        p = ((P - T[None]) @ R) / escala    # = R^T (P - T) / escala
         u = (p[:, 0] + self.uc).astype(np.float32)
         v = (p[:, 1] + self.vc).astype(np.float32)
         nu = _amostrar(self.nu, u, v)
@@ -254,13 +279,29 @@ class Extrusao:
         nc = nl @ R.T
         dn = d / np.linalg.norm(d, axis=1, keepdims=True)
         rr = dn - 2 * (dn * nc).sum(1, keepdims=True) * nc
-        cor = ambiente(rr) * np.array(tinta)[None]
+        out = dict(caixa=(x0, y0, x1, y1), ok=ok, z=P[:, 2], n=nc, d=dn, r=rr, u=u, v=v, w=whit, k=kk)
+        if self.ids is not None:
+            out["id"] = np.round(_amostrar(self.ids, u, v, interp=cv2.INTER_NEAREST)).astype(np.int32)
+        return out
+
+    def fonte_uv(self, u, v):
+        """Converte (u, v) do plano do objeto para unidades da fonte (y para cima)."""
+        return (u - self.origem_fonte[0]) / self.e, -(v - self.origem_fonte[1]) / self.e
+
+    def render(self, W, H, f, cx, cy, R, T, ss=2, n_chanfro=40, passo_lado=None, ambiente=ambiente_estudio,
+               tinta=(0.86, 0.92, 0.95), progresso=None):
+        tr = self.tracar(W, H, f, cx, cy, R, T, ss=ss, n_chanfro=n_chanfro, passo_lado=passo_lado,
+                         progresso=progresso)
+        x0, y0, x1, y1 = tr["caixa"]
+        ok, whit = tr["ok"], tr["w"]
+        cor = ambiente(tr["r"]) * np.array(tinta)[None]
         lado = whit > self.b
         cor *= (1 - 0.30 * np.clip((whit - self.b) / max(self.prof - self.b, 1e-6), 0, 1) * lado)[:, None]
-        img = np.zeros((ch, cw, 3), np.float32)
+        img = np.zeros(ok.shape + (3,), np.float32)
         img[ok] = cor
         a = ok.astype(np.float32)
         # superamostragem -> resolucao final
+        Wss, Hss = W * ss, H * ss
         out = np.zeros((Hss, Wss, 3), np.float32)
         al = np.zeros((Hss, Wss), np.float32)
         out[y0:y1, x0:x1] = img * a[..., None]

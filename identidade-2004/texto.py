@@ -121,15 +121,20 @@ def layout(fonte, texto, tracking=0.0):
     return out, x - tracking
 
 
+def glifos_texto(fonte, texto, tracking=0.0, x0=0.0, y0=0.0, seg_max=None):
+    """Como contornos_texto, mas separado por letra: [(caractere, nome_glifo, [contornos])], largura."""
+    lay, largura = layout(fonte, texto, tracking)
+    out = []
+    for ch, (g, x) in zip(texto, lay):
+        out.append((ch, g, [c + np.array([x + x0, y0]) for c in fonte.contornos(g, seg_max=seg_max)]))
+    return out, largura
+
+
 def contornos_texto(fonte, texto, tracking=0.0, x0=0.0, y0=0.0, seg_max=None):
     """Contornos (unidades da fonte, y para cima) do texto com origem da linha de base em (x0,y0).
     seg_max: comprimento maximo de segmento nas curvas (unidades), para geometria 3D lisa."""
-    lay, largura = layout(fonte, texto, tracking)
-    cs = []
-    for g, x in lay:
-        for c in fonte.contornos(g, seg_max=seg_max):
-            cs.append(c + np.array([x + x0, y0]))
-    return cs, largura
+    gl, largura = glifos_texto(fonte, texto, tracking, x0, y0, seg_max)
+    return [c for _, _, cs in gl for c in cs], largura
 
 
 def bbox_contornos(cs):
