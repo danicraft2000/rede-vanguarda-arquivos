@@ -191,6 +191,13 @@ def saida(t, dur, d=0.35):
 SUBTITULO = 'Plataforma inteligente de criação, restauração e recriação de vídeos e músicas'
 
 
+@functools.lru_cache(maxsize=1)
+def mascara_clarao():
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    sig = 0.28 * W
+    return np.exp(-((xx - W / 2) ** 2 + (yy - H / 2) ** 2) / (2 * sig * sig)).astype(np.float32)
+
+
 def cena_abertura(q, t):
     if t < RT.LOGO_INICIO:
         q[:] = PAREDE.quadro(t * FPS)
@@ -205,9 +212,12 @@ def cena_abertura(q, t):
     if f > 179:
         img = zoom(img, 1 + 0.012 * (tl - 179 / FPS))
     q[:] = img
-    fl = 1 - prog(tl, 0, 0.55)
-    if fl > 0:
-        q += (1 - q) * fl ** 2
+    if tl < 0.65:
+        # o render do logo começa preto (as letras vêm de fora do quadro): o branco total some
+        # depressa e fica um brilho radial no centro, que se apaga enquanto as letras entram
+        g = np.exp(-tl / 0.06)
+        b = 0.55 * np.exp(-tl / 0.16) * (1 - prog(tl, 0.35, 0.3))
+        q += (1 - q) * np.minimum(1.0, g + b * mascara_clarao())[..., None]
     op = entra_sai(t, 8.5, 12.0, 0.8, 0.5)
     k = eo3(prog(t, 8.5, 0.8))
     C.escrever(q, SUBTITULO, W / 2, 948 + (1 - k) * 16, 'inter-m', 32, (0.86, 0.89, 0.95), op, 'centro')
@@ -836,7 +846,7 @@ PG_ESC = PG_W / 1920
 
 def cena_pagina(q, t):
     fundo_escuro(q, t, ((0.13, 0.55, 1.0), (0.2, 0.3, 0.9)), 0.10)
-    k = eo3(prog(t, 0.15, 0.7))
+    k = 1.0                     # entra pelo deslize lateral: o conteúdo já chega pronto
     C.escrever(q, 'PÁGINA INDIVIDUAL', 96, 150, 'mono-b', 16, CY, k, track=5)
     C.escrever(q, 'Cada vinheta,', 96, 180, 'ag', 40, BRANCO, k)
     C.escrever(q, 'um projeto', 96, 228, 'ag', 40, BRANCO, k)
@@ -845,8 +855,8 @@ def cena_pagina(q, t):
     vis_h = PG_H - barra
     rolagem_max = page.shape[0] - vis_h
     rol = rolagem_max * eio(prog(t, 2.2, 6.0))
-    kp = eo3(prog(t, 0.3, 0.8))
-    x = PG_X + (1 - kp) * 120
+    kp = 1.0
+    x = PG_X
     s, pad = C.sombra(PG_W, PG_H, 14, 30, 0.6)
     C.colar(q, s, int(x - pad), PG_Y - pad + 18, kp)
     jan = np.zeros((PG_H, PG_W, 3), np.float32)
@@ -863,7 +873,7 @@ def cena_pagina(q, t):
     topo = rol / PG_ESC
     fundo_vis = topo + vis_h / PG_ESC
     for i, (nome, ypag) in enumerate(ITENS_PAGINA):
-        ki = eo3(prog(t, 0.6 + 0.08 * i, 0.4))
+        ki = eo3(prog(t, 0.3 + 0.06 * i, 0.35))
         visivel = topo - 40 <= ypag + 60 <= fundo_vis - 120
         y = 320 + i * 54
         c = CY if visivel else (0.45, 0.5, 0.6)
@@ -961,7 +971,7 @@ def seta_cursor():
 
 def cena_interface(q, t):
     fundo_escuro(q, t, ((0.13, 0.62, 1.0), (0.62, 0.35, 0.95)), 0.10)
-    k = eo3(prog(t, 0.15, 0.7))
+    k = 1.0                     # entra pelo deslize lateral: o painel já chega pronto
     C.escrever(q, 'INTERFACE', SX, 44, 'mono-b', 16, CY, k, track=5)
     C.escrever(q, 'Um software profissional de produção audiovisual, com 9 módulos', SX, 70, 'inter-m', 22, TX, k)
     img = C.imagem(os.path.join(UI, 'dashboard_limpo.png'), (int(1920 * ES), int(1080 * ES)))
