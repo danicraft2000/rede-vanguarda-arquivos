@@ -112,7 +112,16 @@ def preparar(out):
         cena, quadro = nome[:-9], nome[-8:-4]
         final = BUILD / 'render' / cena / f'f_{quadro}.png'
         src = final if final.exists() and final.stat().st_size > 1000 else BUILD / 'testes' / nome
-        if src.exists():
+        if not src.exists():
+            continue
+        if cena == 'remake_esporte':
+            # mesmo enquadramento do vídeo: recorte central de 1/1,3 (a câmera deixa margem)
+            from PIL import Image
+            im = Image.open(src).convert('RGB')
+            w, h = im.size
+            cw, ch = round(w / 1.3), round(h / 1.3)
+            im.crop(((w - cw) // 2, (h - ch) // 2, (w - cw) // 2 + cw, (h - ch) // 2 + ch)).save(img / nome)
+        else:
             shutil.copy(src, img / nome)
     (out / 'ui.css').write_text(CSS)
 

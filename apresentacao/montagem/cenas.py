@@ -52,7 +52,12 @@ PAREDE = seq3d('parede', 150)
 LOGO = seq3d('abertura_logo', 180)
 FINAL = seq3d('final', 180)
 ARAMADO = seq3d('aramado', 120, (1024, 576))
-REMAKE = seq3d('remake_esporte', 120, (816, 612))
+REMAKE = seq3d('remake_esporte', 120, (1061, 796))   # 1,3× o player, para o recorte central
+
+
+def remake_quadro(i):
+    """Recriação 3D enquadrada como o original (a câmera do render deixa margem em volta)."""
+    return REMAKE.quadro(i)[92:92 + 612, 122:122 + 816]
 
 
 # ------------------------------------------------------------------ utilidades
@@ -250,7 +255,7 @@ def imagem_card(i):
         img[:, CW // 2 - 1:CW // 2 + 1] = 1.0
         img = img[35:35 + CI]
     else:
-        img = REMAKE.quadro(119)
+        img = remake_quadro(119)
         h = int(img.shape[1] * CI / CW)
         y0 = (img.shape[0] - h) // 2
         img = cv2.resize(img[y0:y0 + h], (CW, CI), interpolation=cv2.INTER_AREA)
@@ -658,7 +663,7 @@ def cena_remake(q, t):
         fo = min(t_loop * 29.97, 102)
         fr = min(t_loop * FPS, 119)
         for x, img, rot, det, c in ((lx, ORIG_ESP.quadro(fo), 'ORIGINAL  ·  2004', '640×480  ·  3,44 s', (1, 1, 1)),
-                                    (rx_, REMAKE.quadro(fr), 'RECRIAÇÃO 3D  ·  BLENDER', '1080×810  ·  Eevee  ·  120 quadros', m['c'])):
+                                    (rx_, remake_quadro(fr), 'RECRIAÇÃO 3D  ·  BLENDER', '1080×810  ·  Eevee  ·  120 quadros', m['c'])):
             C.painel(q, x - 12, int(y - 12 + dy), w + 24, h + 70, kb)
             C.colar(q, C.arredondar(img, 12), x, int(y + dy), kb)
             pilula(q, x + 16, y + 16 + dy, rot, c, kb, 15, preench=(0, 0, 0, 0.6))
