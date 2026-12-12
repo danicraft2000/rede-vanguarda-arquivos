@@ -1,0 +1,7 @@
+# Fontes comerciais (ITC Avant Garde) e material original: nunca vão para o repositório público
+assets/
+*.ttf
+*.otf
+# Renders e arquivos intermediários
+build/
+__pycache__/
