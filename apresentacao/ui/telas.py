@@ -108,7 +108,10 @@ def preparar(out):
             shutil.copy(p, img / p.name)
     for nome in ['remake_esporte_0119.png', 'titulo_criacao_0059.png', 'titulo_analise_0059.png',
                  'titulo_restaura_0059.png', 'titulo_remake_0059.png', 'titulo_audio_0059.png', 'titulo_stems_0059.png']:
-        src = BUILD / 'testes' / nome
+        # quadro do render final quando já existe; senão, a prévia de teste
+        cena, quadro = nome[:-9], nome[-8:-4]
+        final = BUILD / 'render' / cena / f'f_{quadro}.png'
+        src = final if final.exists() and final.stat().st_size > 1000 else BUILD / 'testes' / nome
         if src.exists():
             shutil.copy(src, img / nome)
     (out / 'ui.css').write_text(CSS)
