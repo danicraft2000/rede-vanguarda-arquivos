@@ -10,7 +10,7 @@ Projeto de fã: o material original e a marca pertencem à Rede Vanguarda.
 - [x] Quadro de referência da abertura: `preview/quadro_referencia_abertura.png`
 - [x] Roteiro aprovado: [`ROTEIRO.md`](ROTEIRO.md)
 - [x] Dados reais, telas da interface, compositor e trilha original
-- [ ] Render 3D completo e render final
+- [x] Render 3D completo (1110 quadros) e render final (2min30s, 1080p)
 
 ## Identidade visual
 - **Fonte:** ITC Avant Garde Gothic Std (Bold e Demi).
