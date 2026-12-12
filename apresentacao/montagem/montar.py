@@ -5,6 +5,7 @@ uso:
   python montar.py quadros T1 T2 ...        salva quadros de prévia (segundos) em build/montagem/previa
   python montar.py trecho T0 T1 [passo]     prévia em vídeo de um trecho (sem áudio)
   python montar.py final [partes] [audio]   vídeo completo (partes em paralelo) + trilha
+                                            (recusa se faltar quadro 3D; --forcar ignora)
 """
 import os
 import re
@@ -170,7 +171,24 @@ def cmd_quadros(tempos):
         print(f'{t:7.2f}s  {time.time() - t0:.2f}s')
 
 
-def cmd_final(partes=4, audio=None):
+def conferir_renders():
+    """Quadros 3D que ainda não existem (o compositor os trocaria por vizinhos ou testes)."""
+    sys.path.insert(0, C.RAIZ)
+    from cenas3d import cenas
+    faltam = {}
+    for nome, spec in cenas().items():
+        n = C.Seq(os.path.join(B, 'render', nome), spec['frames']).faltando()
+        if n:
+            faltam[nome] = n
+    return faltam
+
+
+def cmd_final(partes=4, audio=None, forcar=False):
+    faltam = conferir_renders()
+    if faltam and not forcar:
+        print('render 3D incompleto, quadros faltando:', faltam)
+        print('rode de novo quando o Blender terminar (ou use --forcar para uma prévia)')
+        sys.exit(1)
     n_por = int(np.ceil(N_QUADROS / partes))
     procs, arquivos = [], []
     logs = os.path.join(OUT, 'logs')
@@ -206,7 +224,8 @@ def juntar_audio(video, audio, saida=None):
 
 
 if __name__ == '__main__':
-    a = sys.argv[1:]
+    a = [x for x in sys.argv[1:] if x != '--forcar']
+    forcar = '--forcar' in sys.argv
     if not a:
         print(__doc__)
     elif a[0] == 'preparar':
@@ -218,6 +237,6 @@ if __name__ == '__main__':
         passo = int(a[3]) if len(a) > 3 else 1
         render_parte(int(t0 * FPS), int(t1 * FPS), os.path.join(OUT, f'trecho_{t0:g}_{t1:g}.mp4'), passo)
     elif a[0] == 'final':
-        cmd_final(int(a[1]) if len(a) > 1 else 4, a[2] if len(a) > 2 else None)
+        cmd_final(int(a[1]) if len(a) > 1 else 4, a[2] if len(a) > 2 else None, forcar)
     elif a[0] == 'audio':
         juntar_audio(a[1], a[2])
